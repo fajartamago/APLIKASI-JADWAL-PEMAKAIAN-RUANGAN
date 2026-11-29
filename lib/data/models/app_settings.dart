@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AppSettings {
   const AppSettings({
-    this.minLeadHours = 24,
-    this.maxDurasiJam = 12,
+    this.minLeadHours = 0,
+    this.maxDurasiJam = 0,
     this.maxAktifPerPemohon = 0,
     this.pengumumanTV =
         'Selamat datang di Kantor Regional II BKN Surabaya. Mohon menjaga kebersihan dan ketertiban ruangan rapat.',
@@ -28,8 +28,8 @@ class AppSettings {
     if (data == null) return const AppSettings();
     final tvJam = data['tvJamAktif'] as Map<String, dynamic>?;
     return AppSettings(
-      minLeadHours: (data['minLeadHours'] as num?)?.toInt() ?? 24,
-      maxDurasiJam: (data['maxDurasiJam'] as num?)?.toInt() ?? 12,
+      minLeadHours: (data['minLeadHours'] as num?)?.toInt() ?? 0,
+      maxDurasiJam: (data['maxDurasiJam'] as num?)?.toInt() ?? 0,
       maxAktifPerPemohon: (data['maxAktifPerPemohon'] as num?)?.toInt() ?? 0,
       pengumumanTV: (data['pengumumanTV'] as String?) ??
           'Selamat datang di Kantor Regional II BKN Surabaya.',

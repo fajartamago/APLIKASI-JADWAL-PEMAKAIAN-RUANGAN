@@ -113,6 +113,28 @@ test('R4: menolak H-1 < 24 jam, di luar jam operasional, dan hari libur', () => 
   assert.equal(ok.valid, true);
 });
 
+test('Mode bebas (minLeadHours = 0): pengajuan < 1 menit & durasi 30 detik diterima', () => {
+  const now = new Date('2026-12-01T01:00:00Z');
+  const startSoon = new Date(now.getTime() + 10 * 1000);
+  const endSoon = new Date(startSoon.getTime() + 30 * 1000);
+
+  const freeMode = validateBookingR4({
+    mulai: startSoon,
+    selesai: endSoon,
+    jamBuka: '07:30',
+    jamTutup: '16:00',
+    minLeadHours: 0,
+    maxDurasiJam: 0,
+    maxAktifPerPemohon: 0,
+    activeBookingsCount: 0,
+    holidayNames: {},
+    jumlahPeserta: 5,
+    roomCapacity: 30,
+    now,
+  });
+  assert.equal(freeMode.valid, true);
+});
+
 test('coveredHolidayKeys mencakup semua tanggal lintas hari dalam WIB', () => {
   const keys = coveredHolidayKeys(
     new Date('2026-12-01T02:00:00Z'), // 09:00 WIB

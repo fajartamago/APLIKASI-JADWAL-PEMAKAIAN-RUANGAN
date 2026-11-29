@@ -57,8 +57,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     setState(() => _saving = true);
     try {
       final next = AppSettings(
-        minLeadHours: int.tryParse(_leadCtrl.text.trim()) ?? 24,
-        maxDurasiJam: int.tryParse(_maxDurCtrl.text.trim()) ?? 12,
+        minLeadHours: int.tryParse(_leadCtrl.text.trim()) ?? 0,
+        maxDurasiJam: int.tryParse(_maxDurCtrl.text.trim()) ?? 0,
         maxAktifPerPemohon: int.tryParse(_maxAktifCtrl.text.trim()) ?? 0,
         pengumumanTV: _pengumumanCtrl.text.trim(),
         tvJamAktifMulai: _tvMulaiCtrl.text.trim().isEmpty
@@ -107,7 +107,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       labelText: 'Batas minimal pengajuan sebelum acara (jam)',
-                      helperText: 'Bawaan: 24 jam (H-1)',
+                      helperText: 'Isi 0 untuk bebas (boleh kurang dari 1 menit)',
                     ),
                   ),
                   const SizedBox(height: 14),

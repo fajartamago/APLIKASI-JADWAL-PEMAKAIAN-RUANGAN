@@ -225,11 +225,11 @@ async function main() {
   // 3. Settings
   await db.collection('settings').doc('app').set(
     {
-      minLeadHours: 24,
-      maxDurasiJam: 12,
+      minLeadHours: 0,
+      maxDurasiJam: 0,
       maxAktifPerPemohon: 0,
       pengumumanTV:
-        'Selamat datang di Kantor Regional II BKN Surabaya • Gunakan aplikasi Jadwal Ruangan untuk permohonan peminjaman ruang rapat minimal H-1.',
+        'Selamat datang di Kantor Regional II BKN Surabaya • Gunakan aplikasi Jadwal Ruangan untuk permohonan peminjaman ruang rapat.',
       tvJamAktif: { mulai: '07:00', akhir: '17:00' },
       tvBergulirDetik: 10,
       tvTheme: 'sejuk',

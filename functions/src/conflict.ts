@@ -106,14 +106,13 @@ export function validateBookingR4(input: R4ValidationInput): R4ValidationResult 
     };
   }
 
-  if (input.mulai.getTime() < now.getTime()) {
-    return {
-      valid: false,
-      message: 'Waktu mulai tidak boleh berada di masa lalu.',
-    };
-  }
-
   if (!input.bypassLeadTime && input.minLeadHours > 0) {
+    if (input.mulai.getTime() < now.getTime()) {
+      return {
+        valid: false,
+        message: 'Waktu mulai tidak boleh berada di masa lalu.',
+      };
+    }
     const minStartMs = now.getTime() + input.minLeadHours * 3600 * 1000;
     if (input.mulai.getTime() < minStartMs) {
       return {
@@ -124,8 +123,8 @@ export function validateBookingR4(input: R4ValidationInput): R4ValidationResult 
   }
 
   if (input.maxDurasiJam > 0) {
-    const durationMin = (input.selesai.getTime() - input.mulai.getTime()) / 60000;
-    if (durationMin > input.maxDurasiJam * 60) {
+    const durationSec = (input.selesai.getTime() - input.mulai.getTime()) / 1000;
+    if (durationSec > input.maxDurasiJam * 3600) {
       return {
         valid: false,
         message: `Durasi pemakaian melebihi batas maksimal ${input.maxDurasiJam} jam.`,
@@ -143,23 +142,27 @@ export function validateBookingR4(input: R4ValidationInput): R4ValidationResult 
     };
   }
 
-  const openMin = parseMinutesOfDay(input.jamBuka);
-  const closeMin = parseMinutesOfDay(input.jamTutup);
-  const startMin = minutesOfWibDay(input.mulai);
-  const endMin = minutesOfWibDay(input.selesai);
+  // Validasi jam operasional saat aturan lead-time aktif (minLeadHours > 0).
+  // Bila minLeadHours == 0 (mode bebas), pengajuan waktu bebas (termasuk < 1 menit).
+  if (input.minLeadHours > 0) {
+    const openMin = parseMinutesOfDay(input.jamBuka);
+    const closeMin = parseMinutesOfDay(input.jamTutup);
+    const startMin = minutesOfWibDay(input.mulai);
+    const endMin = minutesOfWibDay(input.selesai);
 
-  if (startMin < openMin || startMin >= closeMin) {
-    return {
-      valid: false,
-      message: `Jam mulai harus berada dalam jam operasional ruangan (${input.jamBuka}–${input.jamTutup} WIB).`,
-    };
-  }
+    if (startMin < openMin || startMin >= closeMin) {
+      return {
+        valid: false,
+        message: `Jam mulai harus berada dalam jam operasional ruangan (${input.jamBuka}–${input.jamTutup} WIB).`,
+      };
+    }
 
-  if (endMin <= openMin || endMin > closeMin) {
-    return {
-      valid: false,
-      message: `Jam selesai harus berada dalam jam operasional ruangan (${input.jamBuka}–${input.jamTutup} WIB).`,
-    };
+    if (endMin < openMin || endMin > closeMin) {
+      return {
+        valid: false,
+        message: `Jam selesai harus berada dalam jam operasional ruangan (${input.jamBuka}–${input.jamTutup} WIB).`,
+      };
+    }
   }
 
   for (const key of coveredHolidayKeys(input.mulai, input.selesai)) {

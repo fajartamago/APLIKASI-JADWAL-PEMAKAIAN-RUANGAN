@@ -93,13 +93,12 @@ class AppValidators {
       );
     }
 
-    if (startUtc.isBefore(currentUtc)) {
-      return const BookingValidationResult.invalid(
-        'Waktu mulai tidak boleh berada di masa lalu.',
-      );
-    }
-
     if (!bypassLeadTime && minLeadHours > 0) {
+      if (startUtc.isBefore(currentUtc)) {
+        return const BookingValidationResult.invalid(
+          'Waktu mulai tidak boleh berada di masa lalu.',
+        );
+      }
       final minStart = currentUtc.add(Duration(hours: minLeadHours));
       if (startUtc.isBefore(minStart)) {
         return BookingValidationResult.invalid(
@@ -109,8 +108,8 @@ class AppValidators {
     }
 
     if (maxDurasiJam > 0) {
-      final durationMinutes = endUtc.difference(startUtc).inMinutes;
-      if (durationMinutes > maxDurasiJam * 60) {
+      final durationSeconds = endUtc.difference(startUtc).inSeconds;
+      if (durationSeconds > maxDurasiJam * 3600) {
         return BookingValidationResult.invalid(
           'Durasi pemakaian melebihi batas maksimal $maxDurasiJam jam.',
         );
@@ -123,21 +122,24 @@ class AppValidators {
       );
     }
 
-    // Validasi jam operasional ruangan (WIB)
-    final openMin = DateTimeUtils.parseMinutesOfDay(jamBuka);
-    final closeMin = DateTimeUtils.parseMinutesOfDay(jamTutup);
-    final startMin = DateTimeUtils.minutesOfWibDay(startUtc);
-    final endMin = DateTimeUtils.minutesOfWibDay(endUtc);
+    // Validasi jam operasional ruangan (WIB) saat aturan lead-time aktif (minLeadHours > 0).
+    // Bila minLeadHours == 0 (mode bebas), waktu pengajuan bebas (termasuk < 1 menit).
+    if (minLeadHours > 0) {
+      final openMin = DateTimeUtils.parseMinutesOfDay(jamBuka);
+      final closeMin = DateTimeUtils.parseMinutesOfDay(jamTutup);
+      final startMin = DateTimeUtils.minutesOfWibDay(startUtc);
+      final endMin = DateTimeUtils.minutesOfWibDay(endUtc);
 
-    if (startMin < openMin || startMin >= closeMin) {
-      return BookingValidationResult.invalid(
-        'Jam mulai harus berada dalam jam operasional ruangan ($jamBuka–$jamTutup WIB).',
-      );
-    }
-    if (endMin <= openMin || endMin > closeMin) {
-      return BookingValidationResult.invalid(
-        'Jam selesai harus berada dalam jam operasional ruangan ($jamBuka–$jamTutup WIB).',
-      );
+      if (startMin < openMin || startMin >= closeMin) {
+        return BookingValidationResult.invalid(
+          'Jam mulai harus berada dalam jam operasional ruangan ($jamBuka–$jamTutup WIB).',
+        );
+      }
+      if (endMin < openMin || endMin > closeMin) {
+        return BookingValidationResult.invalid(
+          'Jam selesai harus berada dalam jam operasional ruangan ($jamBuka–$jamTutup WIB).',
+        );
+      }
     }
 
     // Validasi hari libur

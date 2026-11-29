@@ -85,18 +85,9 @@ class _BookingFormPageState extends ConsumerState<BookingFormPage> {
   @override
   void initState() {
     super.initState();
-    final tomorrowWib = DateTimeUtils.toWib(
-      DateTime.now().add(const Duration(days: 2)),
-    );
-    _mulai = widget.initialStart ??
-        DateTimeUtils.fromWib(
-          tomorrowWib.year,
-          tomorrowWib.month,
-          tomorrowWib.day,
-          9,
-          0,
-        );
-    _selesai = widget.initialEnd ?? _mulai.add(const Duration(hours: 2));
+    final nowUtc = DateTime.now().toUtc();
+    _mulai = widget.initialStart ?? nowUtc;
+    _selesai = widget.initialEnd ?? _mulai.add(const Duration(hours: 1));
     _recurrenceUntil = _mulai.add(const Duration(days: 28));
 
     if (widget.resubmitBookingId != null) {
@@ -282,7 +273,7 @@ class _BookingFormPageState extends ConsumerState<BookingFormPage> {
     final pickedDate = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      firstDate: DateTime(2025, 1, 1),
       lastDate: DateTime.now().add(const Duration(days: 365)),
       locale: const Locale('id', 'ID'),
     );
@@ -697,7 +688,7 @@ class _BookingFormPageState extends ConsumerState<BookingFormPage> {
               child: _DateTimePickerCard(
                 label: 'Mulai',
                 dateText: DateTimeUtils.formatDate(_mulai),
-                timeText: '${DateTimeUtils.formatTime(_mulai)} WIB',
+                timeText: '${DateTimeUtils.formatTimePrecise(_mulai)} WIB',
                 onTap: () => _pickDateTime(isStart: true),
               ),
             ),
@@ -706,10 +697,49 @@ class _BookingFormPageState extends ConsumerState<BookingFormPage> {
               child: _DateTimePickerCard(
                 label: 'Selesai',
                 dateText: DateTimeUtils.formatDate(_selesai),
-                timeText: '${DateTimeUtils.formatTime(_selesai)} WIB',
+                timeText: '${DateTimeUtils.formatTimePrecise(_selesai)} WIB',
                 onTap: () => _pickDateTime(isStart: false),
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.bolt_rounded, size: 16),
+              label: const Text('Mulai sekarang'),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                final dur = _selesai.isAfter(_mulai)
+                    ? _selesai.difference(_mulai)
+                    : const Duration(hours: 1);
+                final nowUtc = DateTime.now().toUtc();
+                setState(() {
+                  _mulai = nowUtc;
+                  _selesai = nowUtc.add(dur);
+                });
+                _scheduleCheck();
+              },
+            ),
+            for (final preset in const [
+              ('30 dtk', Duration(seconds: 30)),
+              ('1 mnt', Duration(minutes: 1)),
+              ('15 mnt', Duration(minutes: 15)),
+              ('1 jam', Duration(hours: 1)),
+              ('2 jam', Duration(hours: 2)),
+            ])
+              ChoiceChip(
+                label: Text(preset.$1),
+                selected: _selesai.difference(_mulai) == preset.$2,
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selesai = _mulai.add(preset.$2));
+                  _scheduleCheck();
+                },
+              ),
           ],
         ),
         const SizedBox(height: 14),

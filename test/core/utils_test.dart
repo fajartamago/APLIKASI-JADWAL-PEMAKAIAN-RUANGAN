@@ -251,5 +251,23 @@ void main() {
       );
       expect(res.isValid, isTrue);
     });
+
+    test('mode bebas (minLeadHours = 0): boleh mengajukan < 1 menit & durasi 30 detik',
+        () {
+      final start = now.add(const Duration(seconds: 10));
+      final end = start.add(const Duration(seconds: 30));
+      final res = AppValidators.validateBookingR4(
+        mulai: start,
+        selesai: end,
+        jamBuka: '07:30',
+        jamTutup: '16:00',
+        minLeadHours: 0,
+        maxDurasiJam: 0,
+        jumlahPeserta: 5,
+        roomCapacity: 40,
+        now: now,
+      );
+      expect(res.isValid, isTrue);
+    });
   });
 }

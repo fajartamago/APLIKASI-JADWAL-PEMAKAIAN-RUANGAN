@@ -104,8 +104,8 @@ export async function submitBookingCore(
   }
 
   const settings = (settingsSnap.data() as Record<string, unknown>) ?? {};
-  const minLeadHours = Number(settings.minLeadHours ?? 24);
-  const maxDurasiJam = Number(settings.maxDurasiJam ?? 12);
+  const minLeadHours = Number(settings.minLeadHours ?? 0);
+  const maxDurasiJam = Number(settings.maxDurasiJam ?? 0);
   const maxAktifPerPemohon = Number(settings.maxAktifPerPemohon ?? 0);
 
   const holidayNames: Record<string, string> = {};

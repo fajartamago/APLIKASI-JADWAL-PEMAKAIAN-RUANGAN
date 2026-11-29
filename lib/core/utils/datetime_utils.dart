@@ -80,6 +80,16 @@ class DateTimeUtils {
     return '$h.$m';
   }
 
+  /// Format jam dengan detik bila ada komponen detik (untuk durasi < 1 menit): `09.00.30`.
+  static String formatTimePrecise(DateTime dt) {
+    final w = toWib(dt);
+    final h = w.hour.toString().padLeft(2, '0');
+    final m = w.minute.toString().padLeft(2, '0');
+    if (w.second == 0) return '$h.$m';
+    final s = w.second.toString().padLeft(2, '0');
+    return '$h.$m.$s';
+  }
+
   /// Format jam digital dengan detik untuk TV: `09:05:12`.
   static String formatClockSeconds(DateTime dt) {
     final w = toWib(dt);
@@ -89,18 +99,18 @@ class DateTimeUtils {
     return '$h:$m:$s';
   }
 
-  /// Format rentang tanggal & jam ramah manusia (mendukung lintas hari).
+  /// Format rentang tanggal & jam ramah manusia (mendukung lintas hari & detik bila < 1 menit).
   static String formatDateTimeRange(DateTime mulai, DateTime selesai) {
     if (isSameWibDay(mulai, selesai)) {
-      return '${formatDate(mulai)}, ${formatTime(mulai)}–${formatTime(selesai)} WIB';
+      return '${formatDate(mulai)}, ${formatTimePrecise(mulai)}–${formatTimePrecise(selesai)} WIB';
     }
-    return '${formatDate(mulai)} ${formatTime(mulai)} – '
-        '${formatDate(selesai)} ${formatTime(selesai)} WIB';
+    return '${formatDate(mulai)} ${formatTimePrecise(mulai)} – '
+        '${formatDate(selesai)} ${formatTimePrecise(selesai)} WIB';
   }
 
-  /// Format rentang jam singkat: `09.00–12.00`.
+  /// Format rentang jam singkat: `09.00–12.00` (atau dengan detik bila ada).
   static String formatTimeRange(DateTime mulai, DateTime selesai) {
-    return '${formatTime(mulai)}–${formatTime(selesai)}';
+    return '${formatTimePrecise(mulai)}–${formatTimePrecise(selesai)}';
   }
 
   /// Sapaan sesuai jam WIB.
