@@ -5,11 +5,19 @@ export PATH="$HOME/development/flutter/bin:$HOME/.npm-global/bin:$HOME/.pub-cach
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Bersihkan sisa proses emulator lama bila ada agar port 8080/5000/9099 bebas
+pkill -f "[c]loud-firestore-emulator" 2>/dev/null || true
+pkill -f "[f]irebase emulators:start" 2>/dev/null || true
+
 echo "Menyalakan Firebase Emulators (Auth, Firestore, Functions, Storage, Hosting)..."
 firebase emulators:start --project demo-jadwal-ruangan --only auth,firestore,functions,storage,hosting &
 EMU_PID=$!
 
-trap 'kill "$EMU_PID" 2>/dev/null || true' EXIT INT TERM
+cleanup() {
+  kill "$EMU_PID" 2>/dev/null || true
+  pkill -f "[c]loud-firestore-emulator" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
 
 echo "Menunggu emulator siap..."
 node -e '
