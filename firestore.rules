@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(db)/documents/users/$(request.auth.uid));
+    }
+
+    function me() {
+      return get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActive() {
+      return signedIn() && userDocExists() && me().aktif == true;
+    }
+
+    function role() {
+      return me().role;
+    }
+
+    function isAdmin() {
+      return isActive() && role() in ['admin', 'superadmin'];
+    }
+
+    function isSuper() {
+      return isActive() && role() == 'superadmin';
+    }
+
+    function isDisplay() {
+      return isActive() && role() == 'display';
+    }
+
+    function validTheme(val) {
+      return val in ['sejuk', 'biru', 'hijau', 'ungu', 'oranye'];
+    }
+
+    function validMode(val) {
+      return val in ['terang', 'gelap', 'sistem'];
+    }
+
+    match /users/{uid} {
+      // Pengguna hanya dapat membaca profilnya sendiri; admin/superadmin membaca semua.
+      // Peran display dapat membaca dokumennya sendiri agar klien mengenali perannya
+      // lalu mengarahkan ke /papan, tetapi tidak dapat membaca user lain.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow update: if isActive() && !isDisplay() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['theme', 'mode', 'fcmTokens', 'noHp', 'nama'])
+        && (!('theme' in request.resource.data) || validTheme(request.resource.data.theme))
+        && (!('mode' in request.resource.data) || validMode(request.resource.data.mode));
+
+      allow update: if isSuper()
+        && (!('theme' in request.resource.data) || validTheme(request.resource.data.theme))
+        && (!('mode' in request.resource.data) || validMode(request.resource.data.mode))
+        && request.resource.data.role in ['pemohon', 'admin', 'superadmin', 'display'];
+
+      // Pembuatan dan penghapusan akun dilakukan lewat Cloud Functions.
+      allow create, delete: if false;
+    }
+
+    match /rooms/{id} {
+      allow read: if isActive();
+      allow write: if isSuper();
+    }
+
+    match /units/{id} {
+      allow read: if isActive() && !isDisplay();
+      allow write: if isSuper();
+    }
+
+    match /facilities/{id} {
+      allow read: if isActive() && !isDisplay();
+      allow write: if isSuper();
+    }
+
+    match /holidays/{id} {
+      allow read: if isActive() && !isDisplay();
+      allow write: if isSuper();
+    }
+
+    match /settings/{id} {
+      allow read: if isActive();
+      allow write: if isSuper();
+    }
+
+    match /schedule/{id} {
+      allow read: if isActive();
+      allow write: if false;
+    }
+
+    match /blocked/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /bookings/{id} {
+      allow read: if isActive() && !isDisplay()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /notifications/{id} {
+      allow read: if isActive() && !isDisplay()
+        && resource.data.userId == request.auth.uid;
+      allow update: if isActive() && !isDisplay()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dibaca'])
+        && request.resource.data.dibaca is bool;
+      allow create, delete: if false;
+    }
+
+    match /auditLogs/{id} {
+      allow read: if isSuper();
+      allow write: if false;
+    }
+
+    // Tolak koleksi lain secara default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
