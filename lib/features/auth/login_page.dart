@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repo.dart';
+import '../../firebase_options.dart';
 import '../settings/theme_settings_sheet.dart';
 
 /// Layar Login memakai NIP sesuai G3(1) dan G5.3:
@@ -19,6 +20,16 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
+  static bool get _isDemoMode =>
+      DefaultFirebaseOptions.projectId.startsWith('demo-');
+
+  static const _demoAccounts = [
+    ('Superadmin', '198001012005011001', 'Password123!'),
+    ('Admin', '198202022006042002', 'Password123!'),
+    ('Pemohon', '199003032015031003', 'Password123!'),
+    ('Layar TV', 'tvfrontoffice', 'DisplayTV123!'),
+  ];
+
   final _formKey = GlobalKey<FormState>();
   final _nipController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -26,6 +37,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    // Mode demo/emulator: isi otomatis akun Superadmin agar bisa langsung klik Masuk.
+    if (_isDemoMode) {
+      _nipController.text = _demoAccounts.first.$2;
+      _passwordController.text = _demoAccounts.first.$3;
+    }
+  }
+
+  void _fillDemoAccount(String nip, String password) {
+    setState(() {
+      _nipController.text = nip;
+      _passwordController.text = password;
+      _errorMessage = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -240,6 +269,28 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         )
                                       : const Text('Masuk'),
                                 ),
+                                if (_isDemoMode) ...[
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Isi cepat akun contoh (mode emulator):',
+                                    style: textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: _demoAccounts.map((acc) {
+                                      final selected =
+                                          _nipController.text.trim() == acc.$2;
+                                      return ChoiceChip(
+                                        label: Text(acc.$1),
+                                        selected: selected,
+                                        onSelected: (_) =>
+                                            _fillDemoAccount(acc.$2, acc.$3),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
