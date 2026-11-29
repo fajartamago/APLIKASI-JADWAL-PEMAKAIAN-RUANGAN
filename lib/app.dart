@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/utils/push_notifications.dart';
 import 'data/models/app_user.dart';
 import 'data/repositories/auth_repo.dart';
 
@@ -18,7 +19,7 @@ class JadwalRuanganApp extends ConsumerWidget {
     final useGoogleFonts = ref.watch(useGoogleFontsProvider);
     final router = ref.watch(appRouterProvider);
 
-    // Sinkronkan preferensi tema pengguna dari Firestore setelah login.
+    // Sinkronkan preferensi tema pengguna & daftarkan token FCM setelah login.
     ref.listen<AsyncValue<AppUser?>>(currentUserProvider, (prev, next) {
       final user = next.asData?.value;
       if (user != null && !user.role.isDisplay) {
@@ -26,6 +27,12 @@ class JadwalRuanganApp extends ConsumerWidget {
               themeKey: user.theme,
               modeKey: user.mode,
             );
+        if (prev?.asData?.value?.uid != user.uid) {
+          registerPushNotificationsIfSupported(
+            uid: user.uid,
+            authRepo: ref.read(authRepoProvider),
+          );
+        }
       }
     });
 
