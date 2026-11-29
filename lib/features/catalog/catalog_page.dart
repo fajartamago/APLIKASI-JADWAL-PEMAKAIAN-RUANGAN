@@ -312,7 +312,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                   ResponsiveMetrics.roomCardMaxExtent,
                               crossAxisSpacing: 16,
                               mainAxisSpacing: 16,
-                              mainAxisExtent: 312,
+                              mainAxisExtent: 348,
                             ),
                             delegate: SliverChildBuilderDelegate(
                               (ctx, i) {

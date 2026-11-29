@@ -73,11 +73,13 @@ class _RoomScheduleCalendarState extends State<RoomScheduleCalendar> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Header bagian Jadwal + tombol Lihat bulan
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            Expanded(
-              child: Text('Jadwal Ruangan', style: textTheme.titleLarge),
-            ),
+            Text('Jadwal Ruangan', style: textTheme.titleLarge),
             TextButton.icon(
               onPressed: () => _openMonthBottomSheet(context),
               icon: const Icon(Icons.calendar_month_outlined, size: 18),
@@ -96,7 +98,7 @@ class _RoomScheduleCalendarState extends State<RoomScheduleCalendar> {
               bg: statusColors.tersediaBg,
               fg: statusColors.tersediaFg,
               icon: Icons.check_circle_outline_rounded,
-              label: 'Kosong (ketuk untuk pesan)',
+              label: 'Kosong',
             ),
             _LegendItem(
               bg: statusColors.menungguBg,
@@ -108,7 +110,7 @@ class _RoomScheduleCalendarState extends State<RoomScheduleCalendar> {
               bg: statusColors.disetujuiBg,
               fg: statusColors.disetujuiFg,
               icon: Icons.event_busy_rounded,
-              label: 'Disetujui (terkunci)',
+              label: 'Disetujui',
             ),
             _LegendItem(
               bg: statusColors.diblokirBg,
@@ -390,7 +392,7 @@ class _FourteenDayStrip extends StatelessWidget {
     );
 
     return SizedBox(
-      height: 78,
+      height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: days.length,
@@ -426,7 +428,7 @@ class _FourteenDayStrip extends StatelessWidget {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                width: 58,
+                width: 66,
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                 decoration: BoxDecoration(
                   color:
@@ -442,6 +444,8 @@ class _FourteenDayStrip extends StatelessWidget {
                   children: [
                     Text(
                       DateFormat('E', 'id_ID').format(wib),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
                             fontSize: 11,
                             color: isSelected
@@ -617,12 +621,16 @@ class _DayTimelineView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     SizedBox(
-                      width: 56,
-                      child: Text(
-                        DateTimeUtils.formatTime(slotStart),
-                        style: textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurfaceVariant,
+                      width: 62,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          DateTimeUtils.formatTime(slotStart),
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),

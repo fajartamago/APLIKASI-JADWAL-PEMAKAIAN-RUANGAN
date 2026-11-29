@@ -340,23 +340,23 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(room.nama, style: textTheme.headlineSmall),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${room.kode} • ${room.lokasi.isNotEmpty ? room.lokasi : 'Lantai ${room.lantai}'}',
-                    style: textTheme.bodySmall,
-                  ),
-                ],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(room.nama, style: textTheme.headlineSmall),
+                const SizedBox(height: 4),
+                Text(
+                  '${room.kode} • ${room.lokasi.isNotEmpty ? room.lokasi : 'Lantai ${room.lantai}'}',
+                  style: textTheme.bodySmall,
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
             StatusChip(
               statusKey: statusKey,
               labelOverride: liveStatus.label,
@@ -370,15 +370,15 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
           children: [
             Chip(
               avatar: const Icon(Icons.groups_outlined, size: 18),
-              label: Text('Kapasitas ${room.kapasitas} orang'),
+              label: Text('${room.kapasitas} org'),
             ),
             Chip(
               avatar: const Icon(Icons.layers_outlined, size: 18),
-              label: Text('Lantai ${room.lantai}'),
+              label: Text('Lt. ${room.lantai}'),
             ),
             Chip(
               avatar: const Icon(Icons.access_time_rounded, size: 18),
-              label: Text('${room.jamBuka}–${room.jamTutup} WIB'),
+              label: Text('${room.jamBuka}–${room.jamTutup}'),
             ),
           ],
         ),
@@ -434,7 +434,12 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
                     children: [
                       Icon(Icons.rule_rounded, size: 18, color: scheme.primary),
                       const SizedBox(width: 8),
-                      Text('Aturan Pemakaian', style: textTheme.titleMedium),
+                      Expanded(
+                        child: Text(
+                          'Aturan Pemakaian',
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
