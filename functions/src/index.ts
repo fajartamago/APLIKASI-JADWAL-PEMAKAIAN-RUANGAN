@@ -10,4 +10,8 @@ setGlobalOptions({
   maxInstances: 10,
 });
 
-export const healthCheck = () => ({ status: 'ok', region: 'asia-southeast2' });
+export {
+  createUserByAdmin,
+  updateUserByAdmin,
+  resetUserPassword,
+} from './users';
