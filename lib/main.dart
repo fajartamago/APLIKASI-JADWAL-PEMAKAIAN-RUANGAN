@@ -45,7 +45,7 @@ Future<void> main() async {
   );
 
   final isDemoProject = DefaultFirebaseOptions.projectId.startsWith('demo-');
-  final useEmulators = _kUseEmulatorsFlag || (kDebugMode && isDemoProject);
+  final useEmulators = _kUseEmulatorsFlag || isDemoProject;
 
   if (useEmulators) {
     final host = (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
