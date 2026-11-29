@@ -15,3 +15,15 @@ export {
   updateUserByAdmin,
   resetUserPassword,
 } from './users';
+
+export {
+  submitBooking,
+  decideBooking,
+  cancelBooking,
+  finishBookingNow,
+  blockSlot,
+  unblockSlot,
+} from './booking';
+
+export { onBookingWrite } from './notify';
+export { markFinished } from './scheduler';
