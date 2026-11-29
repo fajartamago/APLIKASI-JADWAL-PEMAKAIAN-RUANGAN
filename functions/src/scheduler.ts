@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 /**
@@ -10,8 +11,8 @@ export async function runMarkFinished(
   db: FirebaseFirestore.Firestore,
   now: Date = new Date(),
 ): Promise<{ finishedCount: number; cleanedScheduleCount: number }> {
-  const nowTs = admin.firestore.Timestamp.fromDate(now);
-  const sevenDaysAgoTs = admin.firestore.Timestamp.fromDate(
+  const nowTs = Timestamp.fromDate(now);
+  const sevenDaysAgoTs = Timestamp.fromDate(
     new Date(now.getTime() - 7 * 24 * 3600 * 1000),
   );
 

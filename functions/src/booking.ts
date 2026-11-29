@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { CallerProfile, requireRole } from './auth_helper';
 import { overlap, validateBookingR4 } from './conflict';
@@ -172,7 +173,7 @@ export async function submitBookingCore(
 
     // Cek bentrok R1/R2 untuk setiap rentang
     for (const r of ranges) {
-      const endTs = admin.firestore.Timestamp.fromDate(r.selesai);
+      const endTs = Timestamp.fromDate(r.selesai);
       const conflictQuery = db
         .collection('schedule')
         .where('roomId', '==', roomId)
@@ -183,8 +184,8 @@ export async function submitBookingCore(
       for (const doc of schedSnap.docs) {
         if (resubmitBookingId && doc.id === resubmitBookingId) continue;
         const s = doc.data();
-        const sMulai = (s.mulai as admin.firestore.Timestamp).toDate();
-        const sSelesai = (s.selesai as admin.firestore.Timestamp).toDate();
+        const sMulai = (s.mulai as Timestamp).toDate();
+        const sSelesai = (s.selesai as Timestamp).toDate();
         if (overlap(r, { mulai: sMulai, selesai: sSelesai })) {
           const title = String(s.judul ?? 'kegiatan lain');
           throw new HttpsError(
@@ -195,7 +196,7 @@ export async function submitBookingCore(
       }
     }
 
-    const nowTs = admin.firestore.Timestamp.fromDate(now);
+    const nowTs = Timestamp.fromDate(now);
 
     if (resubmitRef && ranges.length === 1) {
       const r = ranges[0];
@@ -207,8 +208,8 @@ export async function submitBookingCore(
         jumlahPeserta,
         kebutuhan,
         lampiranUrl,
-        mulai: admin.firestore.Timestamp.fromDate(r.mulai),
-        selesai: admin.firestore.Timestamp.fromDate(r.selesai),
+        mulai: Timestamp.fromDate(r.mulai),
+        selesai: Timestamp.fromDate(r.selesai),
         status: 'menunggu',
         catatanAdmin: null,
         flagBentrok: false,
@@ -242,8 +243,8 @@ export async function submitBookingCore(
         jumlahPeserta,
         kebutuhan,
         lampiranUrl,
-        mulai: admin.firestore.Timestamp.fromDate(r.mulai),
-        selesai: admin.firestore.Timestamp.fromDate(r.selesai),
+        mulai: Timestamp.fromDate(r.mulai),
+        selesai: Timestamp.fromDate(r.selesai),
         status: 'menunggu',
         catatanAdmin: null,
         diputuskanOleh: null,
@@ -328,8 +329,8 @@ export async function decideBookingCore(
     }
 
     const roomId = String(booking.roomId);
-    const bMulai = (booking.mulai as admin.firestore.Timestamp).toDate();
-    const bSelesai = (booking.selesai as admin.firestore.Timestamp).toDate();
+    const bMulai = (booking.mulai as Timestamp).toDate();
+    const bSelesai = (booking.selesai as Timestamp).toDate();
 
     if (keputusan === 'setujui') {
       // Baca dan kunci query schedule di dalam transaksi atomik!
@@ -343,8 +344,8 @@ export async function decideBookingCore(
       for (const doc of lockSnap.docs) {
         if (doc.id === bookingId) continue;
         const s = doc.data();
-        const sMulai = (s.mulai as admin.firestore.Timestamp).toDate();
-        const sSelesai = (s.selesai as admin.firestore.Timestamp).toDate();
+        const sMulai = (s.mulai as Timestamp).toDate();
+        const sSelesai = (s.selesai as Timestamp).toDate();
         if (overlap({ mulai: bMulai, selesai: bSelesai }, { mulai: sMulai, selesai: sSelesai })) {
           throw new HttpsError(
             'already-exists',
@@ -362,7 +363,7 @@ export async function decideBookingCore(
       };
     }
 
-    const nowTs = admin.firestore.Timestamp.fromDate(now);
+    const nowTs = Timestamp.fromDate(now);
     tx.update(bookingRef, {
       status: nextStatus,
       catatanAdmin: catatan || null,
@@ -405,7 +406,7 @@ export async function decideBookingCore(
       .collection('bookings')
       .where('roomId', '==', ab.roomId)
       .where('status', '==', 'menunggu')
-      .where('mulai', '<', admin.firestore.Timestamp.fromDate(ab.selesai))
+      .where('mulai', '<', Timestamp.fromDate(ab.selesai))
       .get();
 
     const batch = db.batch();
@@ -414,12 +415,12 @@ export async function decideBookingCore(
     for (const doc of pendingSnap.docs) {
       if (doc.id === bookingId) continue;
       const p = doc.data();
-      const pMulai = (p.mulai as admin.firestore.Timestamp).toDate();
-      const pSelesai = (p.selesai as admin.firestore.Timestamp).toDate();
+      const pMulai = (p.mulai as Timestamp).toDate();
+      const pSelesai = (p.selesai as Timestamp).toDate();
       if (overlap({ mulai: ab.mulai, selesai: ab.selesai }, { mulai: pMulai, selesai: pSelesai })) {
         batch.update(doc.ref, {
           flagBentrok: true,
-          updatedAt: admin.firestore.Timestamp.fromDate(now),
+          updatedAt: Timestamp.fromDate(now),
         });
         conflictedPendingCount++;
         conflictedTitles.push(String(p.judul ?? 'Permohonan lain'));
@@ -473,7 +474,7 @@ export async function cancelBookingCore(
     );
   }
 
-  const mulai = (booking.mulai as admin.firestore.Timestamp).toDate();
+  const mulai = (booking.mulai as Timestamp).toDate();
   if (!isAdmin && status === 'disetujui' && mulai.getTime() <= now.getTime()) {
     throw new HttpsError(
       'failed-precondition',
@@ -481,7 +482,7 @@ export async function cancelBookingCore(
     );
   }
 
-  const nowTs = admin.firestore.Timestamp.fromDate(now);
+  const nowTs = Timestamp.fromDate(now);
   const batch = db.batch();
   batch.update(ref, { status: 'dibatalkan', updatedAt: nowTs });
   batch.delete(db.collection('schedule').doc(bookingId));
@@ -530,8 +531,8 @@ export async function finishBookingNowCore(
     );
   }
 
-  const mulai = (booking.mulai as admin.firestore.Timestamp).toDate();
-  const selesai = (booking.selesai as admin.firestore.Timestamp).toDate();
+  const mulai = (booking.mulai as Timestamp).toDate();
+  const selesai = (booking.selesai as Timestamp).toDate();
   if (now.getTime() < mulai.getTime() || now.getTime() >= selesai.getTime()) {
     throw new HttpsError(
       'failed-precondition',
@@ -539,7 +540,7 @@ export async function finishBookingNowCore(
     );
   }
 
-  const nowTs = admin.firestore.Timestamp.fromDate(now);
+  const nowTs = Timestamp.fromDate(now);
   const batch = db.batch();
   batch.update(ref, {
     selesai: nowTs,
@@ -593,10 +594,10 @@ export async function blockSlotCore(
   const roomNama = String(roomSnap.data()?.nama ?? '');
 
   const blockedRef = db.collection('blocked').doc();
-  const nowTs = admin.firestore.Timestamp.fromDate(now);
+  const nowTs = Timestamp.fromDate(now);
 
   await db.runTransaction(async (tx) => {
-    const endTs = admin.firestore.Timestamp.fromDate(selesai);
+    const endTs = Timestamp.fromDate(selesai);
     const q = db
       .collection('schedule')
       .where('roomId', '==', roomId)
@@ -606,8 +607,8 @@ export async function blockSlotCore(
     const snap = await tx.get(q);
     for (const doc of snap.docs) {
       const s = doc.data();
-      const sMulai = (s.mulai as admin.firestore.Timestamp).toDate();
-      const sSelesai = (s.selesai as admin.firestore.Timestamp).toDate();
+      const sMulai = (s.mulai as Timestamp).toDate();
+      const sSelesai = (s.selesai as Timestamp).toDate();
       if (overlap({ mulai, selesai }, { mulai: sMulai, selesai: sSelesai })) {
         throw new HttpsError(
           'already-exists',
@@ -616,7 +617,7 @@ export async function blockSlotCore(
       }
     }
 
-    const startTs = admin.firestore.Timestamp.fromDate(mulai);
+    const startTs = Timestamp.fromDate(mulai);
     tx.set(blockedRef, {
       roomId,
       roomNama,
@@ -674,7 +675,7 @@ export async function unblockSlotCore(
     objekId: blockedId,
     sebelum: snap.data(),
     sesudah: null,
-    waktu: admin.firestore.Timestamp.fromDate(now),
+    waktu: Timestamp.fromDate(now),
   });
   await batch.commit();
 

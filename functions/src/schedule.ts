@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 
 export interface SafeScheduleDoc {
   bookingId: string;
@@ -6,8 +6,8 @@ export interface SafeScheduleDoc {
   roomNama: string;
   judul: string;
   unitNama: string;
-  mulai: admin.firestore.Timestamp;
-  selesai: admin.firestore.Timestamp;
+  mulai: Timestamp;
+  selesai: Timestamp;
   status: 'menunggu' | 'disetujui' | 'diblokir';
 }
 
@@ -26,8 +26,8 @@ export function buildSafeScheduleDoc(
     roomNama: String(booking.roomNama ?? ''),
     judul: String(booking.judul ?? ''),
     unitNama: String(booking.unitNama ?? ''),
-    mulai: booking.mulai as admin.firestore.Timestamp,
-    selesai: booking.selesai as admin.firestore.Timestamp,
+    mulai: booking.mulai as Timestamp,
+    selesai: booking.selesai as Timestamp,
     status,
   };
 }

@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { syncScheduleForBooking } from './schedule';
 
@@ -19,7 +20,7 @@ export async function createNotificationAndSendFcm(
     isi: payload.isi,
     bookingId: payload.bookingId ?? null,
     dibaca: false,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   });
 
   // Kirim push notification FCM bila pengguna memiliki token (aman bila emulator/tanpa kredensial FCM)
@@ -54,7 +55,7 @@ export async function createNotificationAndSendFcm(
 
     if (invalidTokens.length > 0) {
       await db.collection('users').doc(payload.userId).update({
-        fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
+        fcmTokens: FieldValue.arrayRemove(...invalidTokens),
       });
     }
   } catch {

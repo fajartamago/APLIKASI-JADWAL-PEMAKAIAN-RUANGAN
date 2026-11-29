@@ -12,6 +12,7 @@
  *   GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json npm run seed
  */
 import * as admin from 'firebase-admin';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { nipToEmail, UserRole } from '../src/auth_helper';
 
 const projectId =
@@ -195,7 +196,7 @@ async function upsertUser(u: SeedUser): Promise<string> {
       theme: 'sejuk',
       mode: 'terang',
       fcmTokens: [],
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     },
     { merge: true },
   );
@@ -293,16 +294,16 @@ async function main() {
       jumlahPeserta: 45,
       kebutuhan: ['Proyektor', 'Sound System'],
       lampiranUrl: null,
-      mulai: admin.firestore.Timestamp.fromDate(todayStart),
-      selesai: admin.firestore.Timestamp.fromDate(todayMid),
+      mulai: Timestamp.fromDate(todayStart),
+      selesai: Timestamp.fromDate(todayMid),
       status: 'disetujui',
       catatanAdmin: 'Disetujui sesuai jadwal.',
       diputuskanOleh: adminUid,
-      diputuskanPada: admin.firestore.FieldValue.serverTimestamp(),
+      diputuskanPada: FieldValue.serverTimestamp(),
       flagBentrok: false,
       grupUlang: null,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     },
     {
       id: 'seed_booking_02',
@@ -318,16 +319,16 @@ async function main() {
       jumlahPeserta: 20,
       kebutuhan: ['Proyektor'],
       lampiranUrl: null,
-      mulai: admin.firestore.Timestamp.fromDate(todayAfternoonStart),
-      selesai: admin.firestore.Timestamp.fromDate(todayAfternoonEnd),
+      mulai: Timestamp.fromDate(todayAfternoonStart),
+      selesai: Timestamp.fromDate(todayAfternoonEnd),
       status: 'disetujui',
       catatanAdmin: 'Disetujui.',
       diputuskanOleh: adminUid,
-      diputuskanPada: admin.firestore.FieldValue.serverTimestamp(),
+      diputuskanPada: FieldValue.serverTimestamp(),
       flagBentrok: false,
       grupUlang: null,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     },
   ];
 

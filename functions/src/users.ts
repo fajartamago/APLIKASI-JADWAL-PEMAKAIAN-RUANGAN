@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { nipToEmail, requireRole, UserRole } from './auth_helper';
 
@@ -81,7 +82,7 @@ export const createUserByAdmin = onCall<CreateUserInput>(async (request) => {
       theme: 'sejuk',
       mode: 'terang',
       fcmTokens: [],
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     };
 
     await db.collection('users').doc(userRecord.uid).set(profile);
@@ -93,7 +94,7 @@ export const createUserByAdmin = onCall<CreateUserInput>(async (request) => {
       objekId: userRecord.uid,
       sebelum: null,
       sesudah: { nip, nama, unitId, role, aktif: true },
-      waktu: admin.firestore.FieldValue.serverTimestamp(),
+      waktu: FieldValue.serverTimestamp(),
     });
 
     return { uid: userRecord.uid, nip, role };
@@ -167,7 +168,7 @@ export const updateUserByAdmin = onCall<UpdateUserInput>(async (request) => {
       aktif: before.aktif,
     },
     sesudah: updates,
-    waktu: admin.firestore.FieldValue.serverTimestamp(),
+    waktu: FieldValue.serverTimestamp(),
   });
 
   return { uid, updated: true };
@@ -199,7 +200,7 @@ export const resetUserPassword = onCall<ResetPasswordInput>(async (request) => {
     objekId: uid,
     sebelum: null,
     sesudah: { reset: true },
-    waktu: admin.firestore.FieldValue.serverTimestamp(),
+    waktu: FieldValue.serverTimestamp(),
   });
 
   return { uid, reset: true };
