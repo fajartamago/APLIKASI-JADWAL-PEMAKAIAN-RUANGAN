@@ -17,7 +17,10 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter build web --release --no-wasm-dry-run --base-href "/APLIKASI-JADWAL-PEMAKAIAN-RUANGAN/"
-      - run: cp build/web/index.html build/web/404.html
+      - run: |
+          sed -i "s|flutter_bootstrap.js|flutter_bootstrap.js?v=${GITHUB_SHA}|g" build/web/index.html
+          sed -i "s|\"main.dart.js\"|\"main.dart.js?v=${GITHUB_SHA}\"|g" build/web/flutter_bootstrap.js
+          cp build/web/index.html build/web/404.html
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
