@@ -62,3 +62,4 @@ functions/dist-test/
 *firebase-adminsdk*.json
 .env
 .env.*
+android/build/
