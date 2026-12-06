@@ -6,11 +6,11 @@ class AppSettings {
     this.maxDurasiJam = 0,
     this.maxAktifPerPemohon = 0,
     this.pengumumanTV =
-        'Selamat datang di Kantor Regional II BKN Surabaya. Mohon menjaga kebersihan dan ketertiban ruangan rapat.',
+        'Ruangan yang sudah selesai dipakai otomatis tersedia kembali. Ajukan peminjaman melalui aplikasi Jadwal Ruangan.',
     this.tvJamAktifMulai = '07:00',
     this.tvJamAktifAkhir = '17:00',
     this.tvBergulirDetik = 10,
-    this.tvTheme = 'sejuk',
+    this.tvTheme = 'biru',
     this.tvMode = 'terang',
   });
 
@@ -32,11 +32,11 @@ class AppSettings {
       maxDurasiJam: (data['maxDurasiJam'] as num?)?.toInt() ?? 0,
       maxAktifPerPemohon: (data['maxAktifPerPemohon'] as num?)?.toInt() ?? 0,
       pengumumanTV: (data['pengumumanTV'] as String?) ??
-          'Selamat datang di Kantor Regional II BKN Surabaya.',
+          'Ruangan yang sudah selesai dipakai otomatis tersedia kembali. Ajukan peminjaman melalui aplikasi Jadwal Ruangan.',
       tvJamAktifMulai: (tvJam?['mulai'] as String?) ?? '07:00',
       tvJamAktifAkhir: (tvJam?['akhir'] as String?) ?? '17:00',
       tvBergulirDetik: (data['tvBergulirDetik'] as num?)?.toInt() ?? 10,
-      tvTheme: (data['tvTheme'] as String?) ?? 'sejuk',
+      tvTheme: (data['tvTheme'] as String?) ?? 'biru',
       tvMode: (data['tvMode'] as String?) ?? 'terang',
     );
   }

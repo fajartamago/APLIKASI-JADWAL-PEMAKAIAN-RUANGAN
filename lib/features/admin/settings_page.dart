@@ -22,7 +22,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _tvAkhirCtrl = TextEditingController();
   final _tvScrollCtrl = TextEditingController();
 
-  String _tvTheme = 'sejuk';
+  String _tvTheme = 'biru';
   String _tvMode = 'terang';
   bool _initialized = false;
   bool _saving = false;

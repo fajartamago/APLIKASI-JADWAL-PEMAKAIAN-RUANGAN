@@ -249,6 +249,24 @@ class AppTheme {
     }
 
     // 4 tema lain tetap mempertahankan ruang lapang, kartu bersih & garis halus
+    if (palette == AppThemePalette.biru && brightness == Brightness.light) {
+      return base.copyWith(
+        primary: const Color(0xFF1E4E8C),
+        onPrimary: const Color(0xFFFFFFFF),
+        primaryContainer: const Color(0xFFEAF1F9),
+        onPrimaryContainer: const Color(0xFF143663),
+        surface: const Color(0xFFF4F7FA),
+        surfaceContainerLowest: const Color(0xFFFFFFFF),
+        surfaceContainerLow: const Color(0xFFFFFFFF),
+        surfaceContainer: const Color(0xFFFFFFFF),
+        surfaceContainerHigh: const Color(0xFFEDF2F8),
+        surfaceContainerHighest: const Color(0xFFE4ECF5),
+        outline: const Color(0xFFCDD9E7),
+        outlineVariant: const Color(0xFFDCE5F0),
+        onSurface: const Color(0xFF111827),
+        onSurfaceVariant: const Color(0xFF5B6B7E),
+      );
+    }
     if (brightness == Brightness.light) {
       return base.copyWith(
         surface: Color.alphaBlend(

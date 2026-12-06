@@ -66,10 +66,16 @@ class DateTimeUtils {
     return DateFormat('dd MMM yyyy', 'id_ID').format(w);
   }
 
-  /// Format hari + tanggal lengkap: `Minggu, 29 Nov 2026`.
+  /// Format hari + tanggal lengkap singkat: `Minggu, 29 Nov 2026`.
   static String formatFullDate(DateTime dt) {
     final w = toWib(dt);
     return DateFormat('EEEE, dd MMM yyyy', 'id_ID').format(w);
+  }
+
+  /// Format hari + tanggal lengkap bulan penuh untuk Papan TV: `Sabtu, 28 November 2026`.
+  static String formatFullDateLong(DateTime dt) {
+    final w = toWib(dt);
+    return DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(w);
   }
 
   /// Format jam 24-jam dengan titik: `09.00`.
@@ -157,6 +163,25 @@ class DateTimeUtils {
       return '$hours jam lagi';
     }
     return '$minutes menit lagi';
+  }
+
+  /// Format sisa waktu ringkas untuk Papan TV: `sisa 1 jam 8 menit`, `sisa 38 menit`, atau `sisa 25 detik`.
+  static String formatBoardRemaining(Duration d) {
+    if (d.isNegative || d.inSeconds <= 0) {
+      return 'segera selesai';
+    }
+    if (d.inSeconds < 60) {
+      return 'sisa ${d.inSeconds} detik';
+    }
+    final hours = d.inHours;
+    final minutes = d.inMinutes.remainder(60);
+    if (hours > 0 && minutes > 0) {
+      return 'sisa $hours jam $minutes menit';
+    }
+    if (hours > 0) {
+      return 'sisa $hours jam';
+    }
+    return 'sisa $minutes menit';
   }
 
   /// Daftar semua kunci tanggal (`yyyy-MM-dd`) yang tercakup dari [mulai] sampai [selesai] dalam WIB.

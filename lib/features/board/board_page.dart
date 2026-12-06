@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,10 +22,10 @@ final boardClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Layar Informasi TV Front Office — rute `/papan` (Bagian G4 & Aturan R8):
 /// - Layar penuh 16:9, mode kios, WakelockPlus aktif.
-/// - Header: logo, instansi, jam digital besar + tanggal (update tiap detik).
-/// - Kiri: "SEDANG BERLANGSUNG" dengan bilah progres, sisa waktu, & gulir otomatis.
-/// - Kanan: "SELANJUTNYA HARI INI" dan "RUANGAN KOSONG SAAT INI" (chip hijau).
-/// - Footer: pengumuman berjalan (`settings.pengumumanTV`).
+/// - Header bersih: logo, instansi, judul besar biru instansi, jam WIB besar & tanggal lengkap, garis pemisah biru.
+/// - Kiri (~63%): "SEDANG BERLANGSUNG" + jumlah kegiatan, kartu 3 zona (panel ruangan lembut | judul & unit | jam & sisa waktu hijau) + bilah progres menyatu di tepi bawah.
+/// - Kanan (~37%): "SELANJUTNYA HARI INI" (daftar ringkas rapi) & "RUANGAN KOSONG SAAT INI" (chip pil berbingkai biru).
+/// - Footer: bar terang dengan lencana `INFO` biru + teks pengumuman (statis bila muat, gulir otomatis bila panjang).
 /// - Di luar `settings.tvJamAktif`: layar gelap dengan jam saja.
 /// - Mendukung 5 tema × 2 mode via `settings/app` atau `?tema=biru&mode=gelap`.
 /// - Aturan R8: hanya judul, unit, ruangan, jam (TIDAK ada kontak/lampiran/kebutuhan).
@@ -55,7 +56,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     _now = ref.read(boardClockProvider)();
     _enableKioskAndWakelock();
 
-    // Update jam digital & evaluasi "sedang berlangsung" setiap 1 detik (G4).
+    // Update jam & evaluasi "sedang berlangsung" setiap 1 detik (G4).
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() => _now = ref.read(boardClockProvider)());
@@ -154,7 +155,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     final ongoing = slots
         .where((s) => s.isOngoingAt(nowUtc))
         .toList()
-      ..sort((a, b) => a.selesai.compareTo(b.selesai));
+      ..sort((a, b) => a.mulai.compareTo(b.mulai));
 
     final upcoming = slots
         .where(
@@ -190,6 +191,93 @@ class _BoardPageState extends ConsumerState<BoardPage> {
   }
 }
 
+/// Token warna turunan yang menjaga tampilan Papan TV tetap tajam di semua 5 tema × 2 mode.
+class _BoardPaletteTokens {
+  const _BoardPaletteTokens({
+    required this.canvasBg,
+    required this.headerBg,
+    required this.cardBg,
+    required this.roomPanelBg,
+    required this.pillBg,
+    required this.cardBorder,
+    required this.divider,
+    required this.progressTrack,
+    required this.footerBg,
+    required this.greenAccent,
+    required this.isDark,
+  });
+
+  final Color canvasBg;
+  final Color headerBg;
+  final Color cardBg;
+  final Color roomPanelBg;
+  final Color pillBg;
+  final Color cardBorder;
+  final Color divider;
+  final Color progressTrack;
+  final Color footerBg;
+  final Color greenAccent;
+  final bool isDark;
+
+  factory _BoardPaletteTokens.of(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final statusColors = context.statusColors;
+    final isDark = theme.brightness == Brightness.dark;
+
+    if (isDark) {
+      return _BoardPaletteTokens(
+        canvasBg: scheme.surface,
+        headerBg: scheme.surfaceContainerLow,
+        cardBg: scheme.surfaceContainer,
+        roomPanelBg: scheme.primaryContainer.withValues(alpha: 0.35),
+        pillBg: scheme.primaryContainer.withValues(alpha: 0.32),
+        cardBorder: scheme.outlineVariant,
+        divider: scheme.outlineVariant.withValues(alpha: 0.65),
+        progressTrack: scheme.surfaceContainerHighest,
+        footerBg: scheme.surfaceContainerLow,
+        greenAccent: statusColors.tersediaFg,
+        isDark: true,
+      );
+    }
+
+    return _BoardPaletteTokens(
+      canvasBg: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.045),
+        const Color(0xFFFFFFFF),
+      ),
+      headerBg: const Color(0xFFFFFFFF),
+      cardBg: const Color(0xFFFFFFFF),
+      roomPanelBg: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.085),
+        const Color(0xFFFFFFFF),
+      ),
+      pillBg: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.085),
+        const Color(0xFFFFFFFF),
+      ),
+      cardBorder: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.14),
+        const Color(0xFFFFFFFF),
+      ),
+      divider: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.09),
+        const Color(0xFFFFFFFF),
+      ),
+      progressTrack: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.14),
+        const Color(0xFFFFFFFF),
+      ),
+      footerBg: Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.06),
+        const Color(0xFFFFFFFF),
+      ),
+      greenAccent: const Color(0xFF1F8A4C),
+      isDark: false,
+    );
+  }
+}
+
 class _BoardContent extends StatelessWidget {
   const _BoardContent({
     required this.now,
@@ -211,12 +299,15 @@ class _BoardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final statusColors = context.statusColors;
-    final width = MediaQuery.sizeOf(context).width;
-    final isLargeTv = width >= 1200;
+    final colors = _BoardPaletteTokens.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final isWide = size.width >= 900;
+    final scale = isWide
+        ? math.min(size.width / 1366, size.height / 768).clamp(0.78, 1.28)
+        : 1.0;
 
-    // Paging otomatis kartu sedang berlangsung (2 kartu per halaman di layar 1080p)
-    const perPage = 2;
+    // Paging otomatis kartu sedang berlangsung (3 kartu per halaman sesuai tata letak TV 16:9)
+    const perPage = 3;
     final totalPages =
         ongoing.isEmpty ? 1 : ((ongoing.length - 1) ~/ perPage) + 1;
     final pageIndex = ongoingPageTick % totalPages;
@@ -229,124 +320,55 @@ class _BoardContent extends StatelessWidget {
           );
 
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: colors.canvasBg,
       body: SafeArea(
         child: Column(
           children: [
             // HEADER TV
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: isLargeTv ? 36 : 16,
-                vertical: isLargeTv ? 20 : 12,
-              ),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                border: Border(
-                  bottom: BorderSide(color: scheme.outlineVariant, width: 1.5),
-                ),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/images/logo_bkn.png',
-                      width: isLargeTv ? 64 : 44,
-                      height: isLargeTv ? 64 : 44,
-                      errorBuilder: (_, _, _) => Container(
-                        width: isLargeTv ? 64 : 44,
-                        height: isLargeTv ? 64 : 44,
-                        color: scheme.primary,
-                        child: Icon(
-                          Icons.meeting_room_rounded,
-                          color: scheme.onPrimary,
-                          size: isLargeTv ? 34 : 24,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: isLargeTv ? 20 : 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'KANTOR REGIONAL II BKN SURABAYA',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleLarge?.copyWith(
-                            fontSize: isLargeTv ? 26 : 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
-                            color: scheme.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Jadwal Pemakaian Ruangan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyLarge?.copyWith(
-                            fontSize: isLargeTv ? 20 : 14,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${DateTimeUtils.formatClockSeconds(now)} WIB',
-                        style: textTheme.headlineMedium?.copyWith(
-                          fontSize: isLargeTv ? 40 : 22,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Text(
-                        DateTimeUtils.formatFullDate(now),
-                        style: textTheme.bodyMedium?.copyWith(
-                          fontSize: isLargeTv ? 18 : 13,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _BoardHeader(
+              now: now,
+              colors: colors,
+              isWide: isWide,
+              scale: scale,
             ),
 
-            // KONTEN UTAMA 2 KOLOM (kiri: Sedang Berlangsung, kanan: Selanjutnya + Kosong)
+            // KONTEN UTAMA 2 KOLOM (kiri ~63%: Sedang Berlangsung, kanan ~37%: Selanjutnya + Kosong)
             Expanded(
               child: Padding(
-                padding: EdgeInsets.all(isLargeTv ? 28 : 14),
-                child: isLargeTv
+                padding: EdgeInsets.symmetric(
+                  horizontal: isWide ? 36 * scale : 16,
+                  vertical: isWide ? 22 * scale : 14,
+                ),
+                child: isWide
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            flex: 7,
+                            flex: 63,
                             child: _buildOngoingColumn(
                               context,
+                              colors: colors,
                               visibleOngoing: visibleOngoing,
                               totalOngoing: ongoing.length,
                               pageIndex: pageIndex,
                               totalPages: totalPages,
-                              isLargeTv: true,
+                              isWide: true,
+                              scale: scale,
                             ),
                           ),
-                          const SizedBox(width: 24),
+                          SizedBox(width: 28 * scale),
                           Expanded(
-                            flex: 5,
-                            child: _buildRightColumn(
-                              context,
-                              upcoming: upcoming,
-                              freeRooms: freeRooms,
-                              statusColors: statusColors,
-                              isLargeTv: true,
+                            flex: 37,
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: _buildRightColumn(
+                                context,
+                                colors: colors,
+                                upcoming: upcoming,
+                                freeRooms: freeRooms,
+                                isWide: true,
+                                scale: scale,
+                              ),
                             ),
                           ),
                         ],
@@ -355,49 +377,71 @@ class _BoardContent extends StatelessWidget {
                         children: [
                           _buildOngoingColumn(
                             context,
+                            colors: colors,
                             visibleOngoing: visibleOngoing,
                             totalOngoing: ongoing.length,
                             pageIndex: pageIndex,
                             totalPages: totalPages,
-                            isLargeTv: false,
+                            isWide: false,
+                            scale: 1.0,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 20),
                           _buildRightColumn(
                             context,
+                            colors: colors,
                             upcoming: upcoming,
                             freeRooms: freeRooms,
-                            statusColors: statusColors,
-                            isLargeTv: false,
+                            isWide: false,
+                            scale: 1.0,
                           ),
                         ],
                       ),
               ),
             ),
 
-            // FOOTER: PENGUMUMAN BERJALAN (G4)
+            // FOOTER: LENCANA INFO + PENGUMUMAN
             Container(
               width: double.infinity,
               padding: EdgeInsets.symmetric(
-                horizontal: isLargeTv ? 32 : 16,
-                vertical: isLargeTv ? 14 : 10,
+                horizontal: isWide ? 36 * scale : 16,
+                vertical: isWide ? 13 * scale : 10,
               ),
-              color: scheme.primary,
+              decoration: BoxDecoration(
+                color: colors.footerBg,
+                border: Border(
+                  top: BorderSide(color: colors.cardBorder, width: 1.2),
+                ),
+              ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.campaign_rounded,
-                    color: scheme.onPrimary,
-                    size: isLargeTv ? 26 : 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _MarqueeText(
-                      text: announcement.isNotEmpty
-                          ? announcement
-                          : 'Selamat datang di Kantor Regional II BKN Surabaya.',
-                      style: textTheme.titleMedium?.copyWith(
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isWide ? 12 * scale : 10,
+                      vertical: isWide ? 5 * scale : 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(6 * scale),
+                    ),
+                    child: Text(
+                      'INFO',
+                      style: textTheme.labelMedium?.copyWith(
                         color: scheme.onPrimary,
-                        fontSize: isLargeTv ? 20 : 14,
+                        fontSize: isWide ? 12.5 * scale : 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: isWide ? 14 * scale : 10),
+                  Expanded(
+                    child: _SmartAnnouncementText(
+                      text: announcement.trim().isNotEmpty
+                          ? announcement.trim()
+                          : 'Ruangan yang sudah selesai dipakai otomatis tersedia kembali. Ajukan peminjaman melalui aplikasi Jadwal Ruangan.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontSize: isWide ? 15 * scale : 13,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -413,37 +457,72 @@ class _BoardContent extends StatelessWidget {
 
   Widget _buildOngoingColumn(
     BuildContext context, {
+    required _BoardPaletteTokens colors,
     required List<ScheduleSlot> visibleOngoing,
     required int totalOngoing,
     required int pageIndex,
     required int totalPages,
-    required bool isLargeTv,
+    required bool isWide,
+    required double scale,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final statusColors = context.statusColors;
+
+    final cards = visibleOngoing.isEmpty
+        ? _EmptyOngoingCard(colors: colors, isWide: isWide, scale: scale)
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < visibleOngoing.length; i++) ...[
+                _OngoingBoardCard(
+                  slot: visibleOngoing[i],
+                  now: now,
+                  colors: colors,
+                  isWide: isWide,
+                  scale: scale,
+                ),
+                if (i < visibleOngoing.length - 1)
+                  SizedBox(height: isWide ? 16 * scale : 12),
+              ],
+            ],
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Judul bagian: titik hijau + SEDANG BERLANGSUNG + "N kegiatan"
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 12,
-              height: 12,
+              width: isWide ? 11 * scale : 10,
+              height: isWide ? 11 * scale : 10,
               decoration: BoxDecoration(
-                color: statusColors.disetujuiFg,
+                color: colors.greenAccent,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: isWide ? 10 * scale : 8),
+            Text(
+              'SEDANG BERLANGSUNG',
+              style: textTheme.titleMedium?.copyWith(
+                fontSize: isWide ? 15.5 * scale : 14,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: scheme.onSurface,
+              ),
+            ),
+            SizedBox(width: isWide ? 12 * scale : 8),
             Expanded(
               child: Text(
-                'SEDANG BERLANGSUNG ($totalOngoing)',
-                style: textTheme.titleLarge?.copyWith(
-                  fontSize: isLargeTv ? 22 : 16,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+                '$totalOngoing kegiatan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodyMedium?.copyWith(
+                  fontSize: isWide ? 14.5 * scale : 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -454,12 +533,12 @@ class _BoardContent extends StatelessWidget {
                   totalPages,
                   (i) => Container(
                     margin: const EdgeInsets.only(left: 6),
-                    width: i == pageIndex ? 24 : 8,
-                    height: 8,
+                    width: i == pageIndex ? 22 * scale : 8 * scale,
+                    height: 8 * scale,
                     decoration: BoxDecoration(
                       color: i == pageIndex
                           ? scheme.primary
-                          : scheme.outlineVariant,
+                          : colors.cardBorder,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -467,127 +546,131 @@ class _BoardContent extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 14),
-        if (visibleOngoing.isEmpty)
+        SizedBox(height: isWide ? 14 * scale : 10),
+        if (isWide)
           Expanded(
-            flex: isLargeTv ? 1 : 0,
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.event_available_rounded,
-                      size: isLargeTv ? 72 : 48,
-                      color: statusColors.tersediaFg,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Tidak ada kegiatan yang sedang berlangsung saat ini',
-                      textAlign: TextAlign.center,
-                      style: textTheme.headlineSmall?.copyWith(
-                        fontSize: isLargeTv ? 28 : 18,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: cards,
             ),
           )
         else
-          for (final slot in visibleOngoing)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _OngoingBoardCard(
-                slot: slot,
-                now: now,
-                isLargeTv: isLargeTv,
-              ),
-            ),
+          cards,
       ],
     );
   }
 
   Widget _buildRightColumn(
     BuildContext context, {
+    required _BoardPaletteTokens colors,
     required List<ScheduleSlot> upcoming,
     required List<Room> freeRooms,
-    required AppStatusColors statusColors,
-    required bool isLargeTv,
+    required bool isWide,
+    required double scale,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final visibleUpcoming = upcoming.take(4).toList();
+    const maxFreePills = 9;
+    final visibleFreeRooms = freeRooms.take(maxFreePills).toList();
+    final remainingFreeCount = freeRooms.length - visibleFreeRooms.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
+        // BAGIAN 1: SELANJUTNYA HARI INI
         Text(
           'SELANJUTNYA HARI INI',
-          style: textTheme.titleLarge?.copyWith(
-            fontSize: isLargeTv ? 20 : 15,
+          style: textTheme.titleMedium?.copyWith(
+            fontSize: isWide ? 15.5 * scale : 14,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
+            letterSpacing: 0.9,
+            color: scheme.onSurface,
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: upcoming.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'Tidak ada jadwal lanjutan untuk hari ini.',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+        SizedBox(height: isWide ? 14 * scale : 10),
+        Container(
+          decoration: BoxDecoration(
+            color: colors.cardBg,
+            borderRadius: BorderRadius.circular(16 * scale),
+            border: Border.all(color: colors.cardBorder, width: 1.2),
+            boxShadow: colors.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
                     ),
-                  )
-                : Column(
-                    children: upcoming.take(5).map((s) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                  ],
+          ),
+          child: visibleUpcoming.isEmpty
+              ? Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 20 * scale,
+                    vertical: 22 * scale,
+                  ),
+                  child: Text(
+                    'Tidak ada jadwal lanjutan untuk hari ini.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontSize: isWide ? 14.5 * scale : 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < visibleUpcoming.length; i++) ...[
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isWide ? 20 * scale : 14,
+                          vertical: isWide ? 15 * scale : 12,
+                        ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+                            SizedBox(
+                              width: isWide ? 76 * scale : 62,
                               child: Text(
-                                DateTimeUtils.formatTime(s.mulai),
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontSize: isLargeTv ? 18 : 14,
-                                  color: scheme.onPrimaryContainer,
+                                DateTimeUtils.formatTimePrecise(
+                                  visibleUpcoming[i].mulai,
+                                ),
+                                style: textTheme.titleLarge?.copyWith(
+                                  fontSize: isWide ? 20.5 * scale : 16,
                                   fontWeight: FontWeight.w800,
+                                  color: scheme.primary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            SizedBox(width: isWide ? 12 * scale : 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    s.judul,
+                                    visibleUpcoming[i].judul,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.titleMedium?.copyWith(
-                                      fontSize: isLargeTv ? 20 : 15,
+                                      fontSize: isWide ? 16.5 * scale : 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.onSurface,
                                     ),
                                   ),
+                                  SizedBox(height: 2 * scale),
                                   Text(
-                                    '${s.roomNama} • ${s.unitNama}',
+                                    visibleUpcoming[i].roomNama,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.bodySmall?.copyWith(
-                                      fontSize: isLargeTv ? 15 : 12,
+                                      fontSize: isWide ? 13.5 * scale : 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -595,69 +678,282 @@ class _BoardContent extends StatelessWidget {
                             ),
                           ],
                         ),
-                      );
-                    }).toList(),
-                  ),
-          ),
+                      ),
+                      if (i < visibleUpcoming.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: colors.divider,
+                        ),
+                    ],
+                  ],
+                ),
         ),
-        const SizedBox(height: 20),
+
+        SizedBox(height: isWide ? 26 * scale : 20),
+
+        // BAGIAN 2: RUANGAN KOSONG SAAT INI (chip pil langsung di kanvas tanpa kartu pembungkus)
         Text(
-          'RUANGAN KOSONG SAAT INI (${freeRooms.length})',
-          style: textTheme.titleLarge?.copyWith(
-            fontSize: isLargeTv ? 20 : 15,
+          'RUANGAN KOSONG SAAT INI',
+          style: textTheme.titleMedium?.copyWith(
+            fontSize: isWide ? 15.5 * scale : 14,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
+            letterSpacing: 0.9,
+            color: scheme.onSurface,
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: freeRooms.isEmpty
-                ? Text(
-                    'Seluruh ruangan sedang digunakan.',
-                    style: textTheme.bodyMedium?.copyWith(
+        SizedBox(height: isWide ? 14 * scale : 10),
+        if (freeRooms.isEmpty)
+          Text(
+            'Seluruh ruangan sedang digunakan.',
+            style: textTheme.bodyMedium?.copyWith(
+              fontSize: isWide ? 14.5 * scale : 13,
+              color: scheme.onSurfaceVariant,
+            ),
+          )
+        else
+          Wrap(
+            spacing: isWide ? 10 * scale : 8,
+            runSpacing: isWide ? 10 * scale : 8,
+            children: [
+              for (final r in visibleFreeRooms)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 18 * scale : 14,
+                    vertical: isWide ? 9 * scale : 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.pillBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: scheme.primary,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Text(
+                    r.nama,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: scheme.primary,
+                      fontSize: isWide ? 15 * scale : 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              if (remainingFreeCount > 0)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 16 * scale : 12,
+                    vertical: isWide ? 9 * scale : 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.cardBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: colors.cardBorder,
+                      width: 1.3,
+                    ),
+                  ),
+                  child: Text(
+                    '+$remainingFreeCount lainnya',
+                    style: textTheme.titleSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: isWide ? 14.5 * scale : 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _BoardHeader extends StatelessWidget {
+  const _BoardHeader({
+    required this.now,
+    required this.colors,
+    required this.isWide,
+    required this.scale,
+  });
+
+  final DateTime now;
+  final _BoardPaletteTokens colors;
+  final bool isWide;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final logoSize = isWide ? 54 * scale : 42.0;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 36 * scale : 16,
+        vertical: isWide ? 16 * scale : 12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.headerBg,
+        border: Border(
+          bottom: BorderSide(color: scheme.primary, width: 2.5),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: logoSize,
+            height: logoSize,
+            padding: EdgeInsets.all(4 * scale),
+            decoration: BoxDecoration(
+              color: colors.cardBg,
+              borderRadius: BorderRadius.circular(12 * scale),
+              border: Border.all(color: colors.cardBorder, width: 1.2),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8 * scale),
+              child: Image.asset(
+                'assets/images/logo_bkn.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Center(
+                  child: Icon(
+                    Icons.account_balance_rounded,
+                    color: scheme.primary,
+                    size: logoSize * 0.55,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: isWide ? 18 * scale : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'KANTOR REGIONAL II BKN SURABAYA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    fontSize: isWide ? 13 * scale : 10.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: 2 * scale),
+                Text(
+                  'Jadwal Pemakaian Ruangan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.headlineMedium?.copyWith(
+                    fontSize: isWide ? 28 * scale : 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    height: 1.12,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: isWide ? 18 * scale : 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    DateTimeUtils.formatTime(now),
+                    style: textTheme.displaySmall?.copyWith(
+                      fontSize: isWide ? 42 * scale : 24,
+                      fontWeight: FontWeight.w800,
+                      height: 1.0,
+                      letterSpacing: -1.0,
+                      color: scheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  SizedBox(width: isWide ? 7 * scale : 4),
+                  Text(
+                    'WIB',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: isWide ? 16.5 * scale : 11.5,
+                      fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: freeRooms.take(12).map((r) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColors.tersediaBg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline_rounded,
-                              size: isLargeTv ? 18 : 15,
-                              color: statusColors.tersediaFg,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              r.nama,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: statusColors.tersediaFg,
-                                fontSize: isLargeTv ? 16 : 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
                   ),
+                ],
+              ),
+              SizedBox(height: 4 * scale),
+              Text(
+                DateTimeUtils.formatFullDateLong(now),
+                style: textTheme.bodyMedium?.copyWith(
+                  fontSize: isWide ? 14.5 * scale : 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyOngoingCard extends StatelessWidget {
+  const _EmptyOngoingCard({
+    required this.colors,
+    required this.isWide,
+    required this.scale,
+  });
+
+  final _BoardPaletteTokens colors;
+  final bool isWide;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 36 * scale : 20,
+        vertical: isWide ? 56 * scale : 32,
+      ),
+      decoration: BoxDecoration(
+        color: colors.cardBg,
+        borderRadius: BorderRadius.circular(16 * scale),
+        border: Border.all(color: colors.cardBorder, width: 1.2),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.event_available_rounded,
+            size: isWide ? 56 * scale : 42,
+            color: colors.greenAccent,
+          ),
+          SizedBox(height: 14 * scale),
+          Text(
+            'Tidak ada kegiatan yang sedang berlangsung saat ini',
+            textAlign: TextAlign.center,
+            style: textTheme.titleLarge?.copyWith(
+              fontSize: isWide ? 22 * scale : 16,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -666,12 +962,16 @@ class _OngoingBoardCard extends StatelessWidget {
   const _OngoingBoardCard({
     required this.slot,
     required this.now,
-    required this.isLargeTv,
+    required this.colors,
+    required this.isWide,
+    required this.scale,
   });
 
   final ScheduleSlot slot;
   final DateTime now;
-  final bool isLargeTv;
+  final _BoardPaletteTokens colors;
+  final bool isWide;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -683,93 +983,266 @@ class _OngoingBoardCard extends StatelessWidget {
     final elapsedMs = now.toUtc().difference(slot.mulai.toUtc()).inMilliseconds;
     final progress = totalMs <= 0 ? 0.0 : (elapsedMs / totalMs).clamp(0.0, 1.0);
     final remaining = slot.selesai.toUtc().difference(now.toUtc());
+    final timeRangeText =
+        '${DateTimeUtils.formatTimePrecise(slot.mulai)} – ${DateTimeUtils.formatTimePrecise(slot.selesai)}';
+    final radius = 16 * scale;
 
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(isLargeTv ? 26 : 16),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.cardBg,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: colors.cardBorder, width: 1.2),
+        boxShadow: colors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.035),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(math.max(0, radius - 1.2)),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isLargeTv ? 16 : 12,
-                    vertical: isLargeTv ? 8 : 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    slot.roomNama,
-                    style: textTheme.titleLarge?.copyWith(
-                      fontSize: isLargeTv ? 24 : 15,
-                      fontWeight: FontWeight.w800,
-                      color: scheme.onPrimaryContainer,
+            if (isWide)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Kiri: panel RUANGAN lembut
+                    Expanded(
+                      flex: 27,
+                      child: Container(
+                        color: colors.roomPanelBg,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 20 * scale,
+                          vertical: 20 * scale,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'RUANGAN',
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 11 * scale,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.1,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            SizedBox(height: 4 * scale),
+                            Text(
+                              slot.roomNama,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleLarge?.copyWith(
+                                fontSize: 21.5 * scale,
+                                fontWeight: FontWeight.w800,
+                                height: 1.18,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Tengah: Judul kegiatan & Unit
+                    Expanded(
+                      flex: 45,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 22 * scale,
+                          vertical: 20 * scale,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              slot.judul,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.headlineSmall?.copyWith(
+                                fontSize: 24 * scale,
+                                fontWeight: FontWeight.w800,
+                                height: 1.18,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                            if (slot.unitNama.trim().isNotEmpty) ...[
+                              SizedBox(height: 6 * scale),
+                              Text(
+                                slot.unitNama,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontSize: 15 * scale,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.28,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Kanan: Rentang jam & sisa waktu hijau
+                    Expanded(
+                      flex: 28,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          8 * scale,
+                          20 * scale,
+                          22 * scale,
+                          20 * scale,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                timeRangeText,
+                                style: textTheme.titleLarge?.copyWith(
+                                  fontSize: 21.5 * scale,
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.onSurface,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 5 * scale),
+                            Text(
+                              DateTimeUtils.formatBoardRemaining(remaining),
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontSize: 14.5 * scale,
+                                fontWeight: FontWeight.w600,
+                                color: colors.greenAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              // Tata letak ringkas untuk layar sempit (< 900 px)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    color: colors.roomPanelBg,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'RUANGAN',
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 1.0,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                slot.roomNama,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              timeRangeText,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: scheme.onSurface,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              DateTimeUtils.formatBoardRemaining(remaining),
+                              style: textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colors.greenAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const Spacer(),
-                Text(
-                  '${DateTimeUtils.formatTimeRange(slot.mulai, slot.selesai)} WIB',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontSize: isLargeTv ? 22 : 14,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.primary,
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          slot.judul,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (slot.unitNama.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            slot.unitNama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            SizedBox(height: isLargeTv ? 16 : 10),
-            // Judul kegiatan >= 32 sp di 1080p sesuai Bagian G4!
-            Text(
-              slot.judul,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.headlineMedium?.copyWith(
-                fontSize: isLargeTv ? 34 : 20,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
+                ],
               ),
-            ),
-            SizedBox(height: isLargeTv ? 10 : 6),
-            Row(
-              children: [
-                Icon(
-                  Icons.apartment_rounded,
-                  size: isLargeTv ? 22 : 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    slot.unitNama,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontSize: isLargeTv ? 20 : 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Text(
-                  DateTimeUtils.formatRemaining(remaining),
-                  style: textTheme.titleMedium?.copyWith(
-                    fontSize: isLargeTv ? 18 : 13,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.primary,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: isLargeTv ? 16 : 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
+
+            // Bilah progres penuh menempel rata di tepi bawah kartu
+            SizedBox(
+              height: isWide ? 8.5 * scale : 6,
+              width: double.infinity,
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: isLargeTv ? 10 : 6,
-                backgroundColor: scheme.surfaceContainerHighest,
+                backgroundColor: colors.progressTrack,
+                valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
               ),
             ),
           ],
@@ -789,7 +1262,7 @@ class _StandbyClockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: const Color(0xFF071112),
+      backgroundColor: const Color(0xFF091220),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -800,7 +1273,7 @@ class _StandbyClockScreen extends StatelessWidget {
                 'KANTOR REGIONAL II BKN SURABAYA',
                 textAlign: TextAlign.center,
                 style: textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF7ED6D0).withValues(alpha: 0.8),
+                  color: const Color(0xFF9EC5FA).withValues(alpha: 0.85),
                   letterSpacing: 2,
                 ),
               ),
@@ -810,15 +1283,15 @@ class _StandbyClockScreen extends StatelessWidget {
                 style: textTheme.displayLarge?.copyWith(
                   fontSize: 92,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFFE6F3F2),
+                  color: const Color(0xFFF0F5FC),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                '${DateTimeUtils.formatFullDate(now)} • WIB',
+                '${DateTimeUtils.formatFullDateLong(now)} • WIB',
                 style: textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFF9DB8B6),
+                  color: const Color(0xFFA0B3C9),
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -830,7 +1303,41 @@ class _StandbyClockScreen extends StatelessWidget {
   }
 }
 
-/// Teks pengumuman berjalan lembut pada footer layar TV.
+/// Teks pengumuman pintar: tampil statis rapi bila muat di layar, bergulir halus bila melebihi lebar.
+class _SmartAnnouncementText extends StatelessWidget {
+  const _SmartAnnouncementText({required this.text, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final effectiveStyle =
+            style ?? DefaultTextStyle.of(context).style;
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: effectiveStyle),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+
+        if (painter.width <= constraints.maxWidth) {
+          return Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: effectiveStyle,
+          );
+        }
+        return _MarqueeText(text: text, style: effectiveStyle);
+      },
+    );
+  }
+}
+
+/// Teks pengumuman berjalan lembut saat teks lebih panjang dari lebar footer TV.
 class _MarqueeText extends StatefulWidget {
   const _MarqueeText({required this.text, this.style});
 
