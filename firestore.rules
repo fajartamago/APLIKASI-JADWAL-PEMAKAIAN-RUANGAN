@@ -41,11 +41,30 @@ service cloud.firestore {
       return val in ['terang', 'gelap', 'sistem'];
     }
 
+    function isSafeScheduleDoc(data) {
+      return data.keys().hasOnly([
+        'bookingId',
+        'roomId',
+        'roomNama',
+        'judul',
+        'unitNama',
+        'mulai',
+        'selesai',
+        'status'
+      ]);
+    }
+
     match /users/{uid} {
       // Pengguna hanya dapat membaca profilnya sendiri; admin/superadmin membaca semua.
       // Peran display dapat membaca dokumennya sendiri agar klien mengenali perannya
       // lalu mengarahkan ke /papan, tetapi tidak dapat membaca user lain.
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Superadmin dapat membuat dokumen profil pengguna baru (kompatibel mode Spark gratis).
+      allow create: if isSuper()
+        && request.resource.data.role in ['pemohon', 'admin', 'superadmin', 'display']
+        && (!('theme' in request.resource.data) || validTheme(request.resource.data.theme))
+        && (!('mode' in request.resource.data) || validMode(request.resource.data.mode));
 
       allow update: if isActive() && !isDisplay() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -58,8 +77,7 @@ service cloud.firestore {
         && (!('mode' in request.resource.data) || validMode(request.resource.data.mode))
         && request.resource.data.role in ['pemohon', 'admin', 'superadmin', 'display'];
 
-      // Pembuatan dan penghapusan akun dilakukan lewat Cloud Functions.
-      allow create, delete: if false;
+      allow delete: if false;
     }
 
     match /rooms/{id} {
@@ -89,33 +107,75 @@ service cloud.firestore {
 
     match /schedule/{id} {
       allow read: if isActive();
-      allow write: if false;
+
+      // Aturan R8 ditegakkan di tingkat rules: hanya field aman yang boleh ditulis.
+      allow create: if isSafeScheduleDoc(request.resource.data) && (
+        (isAdmin() && request.resource.data.status in ['menunggu', 'disetujui', 'diblokir']) ||
+        (isActive() && !isDisplay() && request.resource.data.status == 'menunggu')
+      );
+
+      allow update: if isSafeScheduleDoc(request.resource.data) && (
+        (isAdmin() && request.resource.data.status in ['menunggu', 'disetujui', 'diblokir']) ||
+        (isActive() && !isDisplay() && (
+          request.resource.data.status == 'menunggu' ||
+          (resource.data.status == 'disetujui'
+            && request.resource.data.status == 'disetujui'
+            && exists(/databases/$(db)/documents/bookings/$(id))
+            && get(/databases/$(db)/documents/bookings/$(id)).data.userId == request.auth.uid)
+        ))
+      );
+
+      allow delete: if isAdmin() || (
+        isActive() && !isDisplay()
+        && exists(/databases/$(db)/documents/bookings/$(id))
+        && get(/databases/$(db)/documents/bookings/$(id)).data.userId == request.auth.uid
+      );
     }
 
     match /blocked/{id} {
-      allow read: if isAdmin();
-      allow write: if false;
+      allow read, create, delete: if isAdmin();
+      allow update: if false;
     }
 
     match /bookings/{id} {
       allow read: if isActive() && !isDisplay()
         && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if false;
+
+      allow create: if isActive() && !isDisplay()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'menunggu';
+
+      allow update: if isAdmin() || (
+        isActive() && !isDisplay()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && (
+          (resource.data.status == 'revisi' && request.resource.data.status == 'menunggu') ||
+          (resource.data.status in ['menunggu', 'revisi', 'disetujui'] && request.resource.data.status == 'dibatalkan') ||
+          (resource.data.status == 'disetujui' && request.resource.data.status == 'selesai')
+        )
+      );
+
+      allow delete: if false;
     }
 
     match /notifications/{id} {
       allow read: if isActive() && !isDisplay()
         && resource.data.userId == request.auth.uid;
+      allow create: if isActive() && !isDisplay()
+        && request.resource.data.dibaca == false;
       allow update: if isActive() && !isDisplay()
         && resource.data.userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dibaca'])
         && request.resource.data.dibaca is bool;
-      allow create, delete: if false;
+      allow delete: if false;
     }
 
     match /auditLogs/{id} {
       allow read: if isSuper();
-      allow write: if false;
+      allow create: if isActive() && !isDisplay()
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // Tolak koleksi lain secara default.

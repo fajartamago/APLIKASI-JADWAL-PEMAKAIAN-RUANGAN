@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -289,14 +291,36 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
             controller: _pageCtrl,
             itemCount: photos.length,
             onPageChanged: (i) => setState(() => _photoIndex = i),
-            itemBuilder: (_, i) => CachedNetworkImage(
-              imageUrl: photos[i],
-              fit: BoxFit.cover,
-              errorWidget: (_, _, _) => ColoredBox(
-                color: scheme.surfaceContainerHighest,
-                child: const Icon(Icons.broken_image_outlined, size: 40),
-              ),
-            ),
+            itemBuilder: (_, i) {
+              final src = photos[i];
+              if (src.startsWith('data:')) {
+                try {
+                  final bytes =
+                      base64Decode(src.substring(src.indexOf(',') + 1));
+                  return Image.memory(
+                    bytes,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: scheme.surfaceContainerHighest,
+                      child: const Icon(Icons.broken_image_outlined, size: 40),
+                    ),
+                  );
+                } catch (_) {
+                  return ColoredBox(
+                    color: scheme.surfaceContainerHighest,
+                    child: const Icon(Icons.broken_image_outlined, size: 40),
+                  );
+                }
+              }
+              return CachedNetworkImage(
+                imageUrl: src,
+                fit: BoxFit.cover,
+                errorWidget: (_, _, _) => ColoredBox(
+                  color: scheme.surfaceContainerHighest,
+                  child: const Icon(Icons.broken_image_outlined, size: 40),
+                ),
+              );
+            },
           ),
         ),
         if (photos.length > 1)

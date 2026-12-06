@@ -252,10 +252,16 @@ async function main() {
 
   // 5. Users contoh (4 peran)
   const uids: Record<string, string> = {};
+  const adminUids: string[] = [];
   for (const u of SEED_USERS) {
-    uids[u.role + '_' + u.nip] = await upsertUser(u);
+    const uid = await upsertUser(u);
+    uids[u.role + '_' + u.nip] = uid;
+    if (u.role === 'admin' || u.role === 'superadmin') {
+      adminUids.push(uid);
+    }
     console.log(`✔ Akun ${u.role.padEnd(10)} | NIP: ${u.nip} | Pass: ${u.password}`);
   }
+  await db.collection('settings').doc('app').set({ adminUids }, { merge: true });
 
   // 6. 30 Ruangan
   const rooms = buildSeedRooms();

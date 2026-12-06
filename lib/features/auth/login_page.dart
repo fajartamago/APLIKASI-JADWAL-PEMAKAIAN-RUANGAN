@@ -21,7 +21,8 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   static bool get _isDemoMode =>
-      DefaultFirebaseOptions.projectId.startsWith('demo-');
+      const bool.fromEnvironment('USE_EMULATORS', defaultValue: false) ||
+      DefaultFirebaseOptions.currentPlatform.projectId.startsWith('demo-');
 
   static const _demoAccounts = [
     ('Superadmin', '198001012005011001', 'Password123!'),

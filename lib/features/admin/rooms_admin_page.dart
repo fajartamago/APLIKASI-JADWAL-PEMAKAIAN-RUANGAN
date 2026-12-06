@@ -304,8 +304,8 @@ class RoomsAdminPage extends ConsumerWidget {
                                 final picker = ImagePicker();
                                 final file = await picker.pickImage(
                                   source: ImageSource.gallery,
-                                  maxWidth: 1600,
-                                  imageQuality: 82,
+                                  maxWidth: 800,
+                                  imageQuality: 65,
                                 );
                                 if (file == null) return;
                                 setModal(() => uploading = true);

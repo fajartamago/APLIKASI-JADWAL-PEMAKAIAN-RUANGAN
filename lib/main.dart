@@ -44,7 +44,8 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  final isDemoProject = DefaultFirebaseOptions.projectId.startsWith('demo-');
+  final isDemoProject =
+      DefaultFirebaseOptions.currentPlatform.projectId.startsWith('demo-');
   final useEmulators = _kUseEmulatorsFlag || isDemoProject;
 
   if (useEmulators) {

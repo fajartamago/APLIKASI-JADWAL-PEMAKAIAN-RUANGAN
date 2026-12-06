@@ -48,6 +48,7 @@ app.*.map.json
 .widget_preview/
 
 # Firebase & rahasia (jangan pernah commit kunci service account!)
+.firebase/
 firebase-debug.log
 firebase-debug.*.log
 firestore-debug.log

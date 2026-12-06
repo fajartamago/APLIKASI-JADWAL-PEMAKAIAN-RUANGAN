@@ -1,7 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/validators.dart';
+import '../../firebase_options.dart';
 import '../models/app_settings.dart';
 import '../models/app_user.dart';
 import '../models/facility.dart';
@@ -11,13 +15,30 @@ import '../providers/firebase_providers.dart';
 class AdminRepository {
   AdminRepository({
     required this.firestore,
-    required this.functions,
+    this.auth,
+    this.functions,
   });
 
   final FirebaseFirestore firestore;
-  final FirebaseFunctions functions;
+  final FirebaseAuth? auth;
+  final FirebaseFunctions? functions;
 
-  // --- Pengguna (tulis melalui Cloud Functions sesuai Bagian E & F6) ---
+  static const String _secondaryAppName = 'adminUserCreator';
+
+  Future<FirebaseAuth> _getSecondaryAuth() async {
+    FirebaseApp secondaryApp;
+    try {
+      secondaryApp = Firebase.app(_secondaryAppName);
+    } catch (_) {
+      secondaryApp = await Firebase.initializeApp(
+        name: _secondaryAppName,
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+    return FirebaseAuth.instanceFor(app: secondaryApp);
+  }
+
+  // --- Pengguna (kompatibel Firebase Spark gratis tanpa Cloud Functions) ---
 
   Stream<List<AppUser>> watchUsers() {
     return firestore
@@ -35,16 +56,102 @@ class AdminRepository {
     required String passwordAwal,
     String noHp = '',
   }) async {
-    final callable = functions.httpsCallable('createUserByAdmin');
-    final res = await callable.call<Map<String, dynamic>>({
-      'nip': nip.trim(),
-      'nama': nama.trim(),
-      'unitId': unitId,
-      'role': role.value,
-      'noHp': noHp.trim(),
-      'passwordAwal': passwordAwal,
-    });
-    return (res.data['uid'] as String?) ?? '';
+    final cleanNip = nip.trim();
+    final cleanNama = nama.trim();
+    final cleanUnitId = unitId.trim();
+    final cleanNoHp = noHp.trim();
+
+    if (AppValidators.validateNip(cleanNip) != null) {
+      throw FirebaseFunctionsException(
+        code: 'invalid-argument',
+        message: 'Format NIP tidak valid (4–30 karakter huruf/angka).',
+      );
+    }
+    if (cleanNama.isEmpty) {
+      throw FirebaseFunctionsException(
+        code: 'invalid-argument',
+        message: 'Nama lengkap wajib diisi.',
+      );
+    }
+    if (passwordAwal.length < 6) {
+      throw FirebaseFunctionsException(
+        code: 'invalid-argument',
+        message: 'Kata sandi awal minimal 6 karakter.',
+      );
+    }
+
+    final email = AppValidators.nipToEmail(cleanNip);
+    final secondaryAuth = await _getSecondaryAuth();
+
+    try {
+      final cred = await secondaryAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: passwordAwal,
+      );
+      final newUid = cred.user?.uid;
+      if (newUid == null) {
+        throw FirebaseFunctionsException(
+          code: 'internal',
+          message: 'Gagal membuat akun pengguna.',
+        );
+      }
+      await cred.user?.updateDisplayName(cleanNama);
+      await secondaryAuth.signOut();
+
+      await firestore.collection('users').doc(newUid).set({
+        'nip': cleanNip,
+        'nama': cleanNama,
+        'noHp': cleanNoHp,
+        'unitId': cleanUnitId,
+        'role': role.value,
+        'aktif': true,
+        'theme': 'sejuk',
+        'mode': 'terang',
+        'fcmTokens': <String>[],
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (role.isAdmin) {
+        await firestore.collection('settings').doc('app').set(
+          {
+            'adminUids': FieldValue.arrayUnion([newUid]),
+          },
+          SetOptions(merge: true),
+        );
+      }
+
+      final callerUid = auth?.currentUser?.uid;
+      if (callerUid != null && callerUid.isNotEmpty) {
+        await firestore.collection('auditLogs').add({
+          'userId': callerUid,
+          'aksi': 'create_user',
+          'objek': 'users',
+          'objekId': newUid,
+          'sebelum': null,
+          'sesudah': {
+            'nip': cleanNip,
+            'nama': cleanNama,
+            'unitId': cleanUnitId,
+            'role': role.value,
+            'aktif': true,
+          },
+          'waktu': FieldValue.serverTimestamp(),
+        });
+      }
+
+      return newUid;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        throw FirebaseFunctionsException(
+          code: 'already-exists',
+          message: 'Pengguna dengan NIP $cleanNip sudah terdaftar.',
+        );
+      }
+      throw FirebaseFunctionsException(
+        code: e.code,
+        message: e.message ?? 'Gagal membuat akun pengguna.',
+      );
+    }
   }
 
   Future<void> updateUser({
@@ -55,26 +162,70 @@ class AdminRepository {
     String? noHp,
     bool? aktif,
   }) async {
-    final callable = functions.httpsCallable('updateUserByAdmin');
-    await callable.call<Map<String, dynamic>>({
-      'uid': uid,
-      if (nama != null) 'nama': nama.trim(),
-      'unitId': ?unitId,
-      if (role != null) 'role': role.value,
-      if (noHp != null) 'noHp': noHp.trim(),
-      'aktif': ?aktif,
-    });
+    final userRef = firestore.collection('users').doc(uid);
+    final snap = await userRef.get();
+    if (!snap.exists) {
+      throw FirebaseFunctionsException(
+        code: 'not-found',
+        message: 'Pengguna tidak ditemukan.',
+      );
+    }
+
+    final before = snap.data() ?? const <String, dynamic>{};
+    final updates = <String, dynamic>{};
+    if (nama != null) updates['nama'] = nama.trim();
+    if (noHp != null) updates['noHp'] = noHp.trim();
+    if (unitId != null) updates['unitId'] = unitId.trim();
+    if (role != null) updates['role'] = role.value;
+    if (aktif != null) updates['aktif'] = aktif;
+
+    if (updates.isEmpty) return;
+    await userRef.update(updates);
+
+    // Sinkronkan daftar adminUids pada settings/app agar notifikasi pemohon tetap akurat
+    final finalRole = role?.value ?? (before['role'] as String?) ?? '';
+    final finalAktif = aktif ?? (before['aktif'] as bool?) ?? true;
+    final shouldBeAdmin =
+        finalAktif && (finalRole == 'admin' || finalRole == 'superadmin');
+    try {
+      await firestore.collection('settings').doc('app').set(
+        {
+          'adminUids': shouldBeAdmin
+              ? FieldValue.arrayUnion([uid])
+              : FieldValue.arrayRemove([uid]),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (_) {}
+
+    final callerUid = auth?.currentUser?.uid;
+    if (callerUid != null && callerUid.isNotEmpty) {
+      await firestore.collection('auditLogs').add({
+        'userId': callerUid,
+        'aksi': 'update_user',
+        'objek': 'users',
+        'objekId': uid,
+        'sebelum': {
+          'nama': before['nama'],
+          'unitId': before['unitId'],
+          'role': before['role'],
+          'aktif': before['aktif'],
+        },
+        'sesudah': updates,
+        'waktu': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> resetUserPassword({
     required String uid,
     required String passwordBaru,
   }) async {
-    final callable = functions.httpsCallable('resetUserPassword');
-    await callable.call<Map<String, dynamic>>({
-      'uid': uid,
-      'passwordBaru': passwordBaru,
-    });
+    throw FirebaseFunctionsException(
+      code: 'failed-precondition',
+      message:
+          'Reset sandi akun lain langsung dari aplikasi membutuhkan Cloud Functions (paket Blaze). Pada mode gratis Spark, reset sandi dapat dilakukan lewat Firebase Console → Authentication.',
+    );
   }
 
   // --- Unit Kerja ---
@@ -167,6 +318,7 @@ class AdminRepository {
 final adminRepoProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(
     firestore: ref.watch(firestoreProvider),
+    auth: ref.watch(firebaseAuthProvider),
     functions: ref.watch(firebaseFunctionsProvider),
   );
 });

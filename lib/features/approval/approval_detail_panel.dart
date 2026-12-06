@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -325,10 +327,36 @@ class _ApprovalDetailPanelState extends ConsumerState<ApprovalDetailPanel> {
                     if (booking.lampiranUrl != null &&
                         booking.lampiranUrl!.isNotEmpty)
                       OutlinedButton.icon(
-                        onPressed: () => launchUrl(
-                          Uri.parse(booking.lampiranUrl!),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onPressed: () {
+                          final url = booking.lampiranUrl!;
+                          if (url.startsWith('data:image/')) {
+                            try {
+                              final bytes = base64Decode(
+                                url.substring(url.indexOf(',') + 1),
+                              );
+                              showDialog<void>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Lampiran Surat'),
+                                  content: InteractiveViewer(
+                                    child: Image.memory(bytes),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx),
+                                      child: const Text('Tutup'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              return;
+                            } catch (_) {}
+                          }
+                          launchUrl(
+                            Uri.parse(url),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        },
                         icon: const Icon(Icons.attach_file_rounded, size: 18),
                         label: const Text('Buka Lampiran Surat'),
                       ),

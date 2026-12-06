@@ -57,5 +57,25 @@
       "port": 4000
     },
     "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "jadwal-ruangan-bkn",
+          "appId": "1:95217888299:android:4180cbd6f02585edf88e6e",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "jadwal-ruangan-bkn",
+          "configurations": {
+            "android": "1:95217888299:android:4180cbd6f02585edf88e6e",
+            "web": "1:95217888299:web:56bcead4dddf3f52f88e6e"
+          }
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "95217888299",
+    "project_id": "jadwal-ruangan-bkn",
+    "storage_bucket": "jadwal-ruangan-bkn.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:95217888299:android:4180cbd6f02585edf88e6e",
+        "android_client_info": {
+          "package_name": "id.go.bkn.jadwal_ruangan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBd7rt5fgmeSo7_7Efxhx1ChxySUhB74rI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

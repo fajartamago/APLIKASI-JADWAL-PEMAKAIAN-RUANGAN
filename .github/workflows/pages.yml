@@ -16,7 +16,8 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build web --release --base-href "/APLIKASI-JADWAL-PEMAKAIAN-RUANGAN/"
+      - run: flutter build web --release --no-wasm-dry-run --base-href "/APLIKASI-JADWAL-PEMAKAIAN-RUANGAN/"
+      - run: cp build/web/index.html build/web/404.html
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

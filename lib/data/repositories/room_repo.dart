@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -113,23 +114,20 @@ class RoomRepository {
     await batch.commit();
   }
 
-  /// Unggah foto ruangan ke Storage `rooms/{roomId}/{file}` (<= 5 MB, image/*).
+  /// Simpan foto ruangan sebagai Data URI terkompresi (kompatibel Firebase Spark gratis tanpa Storage).
   Future<String> uploadRoomPhoto({
     required String roomId,
     required Uint8List bytes,
     required String fileName,
     String contentType = 'image/jpeg',
   }) async {
-    const maxBytes = 5 * 1024 * 1024;
+    const maxBytes = 350 * 1024;
     if (bytes.length > maxBytes) {
-      throw Exception('Ukuran foto melebihi batas maksimal 5 MB.');
+      throw Exception(
+        'Ukuran foto maksimal 350 KB pada mode Firebase gratis (Spark). Pilih gambar lebih kecil.',
+      );
     }
-    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final path =
-        'rooms/$roomId/${DateTime.now().millisecondsSinceEpoch}_$safeName';
-    final ref = storage.ref(path);
-    await ref.putData(bytes, SettableMetadata(contentType: contentType));
-    return ref.getDownloadURL();
+    return 'data:$contentType;base64,${base64Encode(bytes)}';
   }
 }
 

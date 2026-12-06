@@ -496,17 +496,25 @@ class _UsersAdminPageState extends ConsumerState<UsersAdminPage> {
     );
 
     if (ok == true) {
-      await ref.read(adminRepoProvider).updateUser(
-            uid: user.uid,
-            nama: namaCtrl.text,
-            noHp: hpCtrl.text,
-            role: role,
-            unitId: unitId,
+      try {
+        await ref.read(adminRepoProvider).updateUser(
+              uid: user.uid,
+              nama: namaCtrl.text,
+              noHp: hpCtrl.text,
+              role: role,
+              unitId: unitId,
+            );
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            const SnackBar(content: Text('Data pengguna diperbarui.')),
           );
-      if (mounted) {
-        ScaffoldMessenger.of(this.context).showSnackBar(
-          const SnackBar(content: Text('Data pengguna diperbarui.')),
-        );
+        }
+      } on FirebaseFunctionsException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(content: Text(e.message ?? 'Gagal memperbarui pengguna.')),
+          );
+        }
       }
     }
     namaCtrl.dispose();
@@ -553,14 +561,24 @@ class _UsersAdminPageState extends ConsumerState<UsersAdminPage> {
     );
 
     if (ok == true) {
-      await ref.read(adminRepoProvider).resetUserPassword(
-            uid: user.uid,
-            passwordBaru: passCtrl.text,
+      try {
+        await ref.read(adminRepoProvider).resetUserPassword(
+              uid: user.uid,
+              passwordBaru: passCtrl.text,
+            );
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(content: Text('Kata sandi ${user.nama} berhasil direset.')),
           );
-      if (mounted) {
-        ScaffoldMessenger.of(this.context).showSnackBar(
-          SnackBar(content: Text('Kata sandi ${user.nama} berhasil direset.')),
-        );
+        }
+      } on FirebaseFunctionsException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(
+              content: Text(e.message ?? 'Gagal mereset kata sandi.'),
+            ),
+          );
+        }
       }
     }
     passCtrl.dispose();

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -246,6 +248,18 @@ class _RoomCoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (url != null && url!.isNotEmpty) {
+      if (url!.startsWith('data:')) {
+        try {
+          final bytes = base64Decode(url!.substring(url!.indexOf(',') + 1));
+          return Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _placeholder(scheme),
+          );
+        } catch (_) {
+          return _placeholder(scheme);
+        }
+      }
       return CachedNetworkImage(
         imageUrl: url!,
         fit: BoxFit.cover,
