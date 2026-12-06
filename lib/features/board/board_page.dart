@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -14,6 +15,7 @@ import '../../data/models/app_settings.dart';
 import '../../data/models/room.dart';
 import '../../data/models/schedule_slot.dart';
 import '../../data/repositories/admin_repo.dart';
+import '../../data/repositories/auth_repo.dart';
 import '../../data/repositories/room_repo.dart';
 import '../../data/repositories/schedule_repo.dart';
 
@@ -116,6 +118,37 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     }
   }
 
+  Future<void> _confirmLogout(BuildContext ctx) async {
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Keluar dari Layar TV?'),
+        content: const Text(
+          'Sesi akun Layar TV akan diakhiri dan Anda akan kembali ke halaman login.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _disableKioskAndWakelock();
+    await ref.read(authRepoProvider).signOut();
+    if (mounted) {
+      try {
+        context.go('/login');
+      } catch (_) {}
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings =
@@ -147,7 +180,12 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           Brightness.dark,
           useGoogleFonts: useGoogleFonts,
         ),
-        child: _StandbyClockScreen(now: _now),
+        child: Builder(
+          builder: (ctx) => _StandbyClockScreen(
+            now: _now,
+            onLogout: () => _confirmLogout(ctx),
+          ),
+        ),
       );
     }
 
@@ -185,6 +223,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           freeRooms: freeRooms,
           announcement: settings.pengumumanTV,
           ongoingPageTick: _ongoingPage,
+          onLogout: () => _confirmLogout(ctx),
         ),
       ),
     );
@@ -286,6 +325,7 @@ class _BoardContent extends StatelessWidget {
     required this.freeRooms,
     required this.announcement,
     required this.ongoingPageTick,
+    required this.onLogout,
   });
 
   final DateTime now;
@@ -294,6 +334,7 @@ class _BoardContent extends StatelessWidget {
   final List<Room> freeRooms;
   final String announcement;
   final int ongoingPageTick;
+  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -330,6 +371,7 @@ class _BoardContent extends StatelessWidget {
               colors: colors,
               isWide: isWide,
               scale: scale,
+              onLogout: onLogout,
             ),
 
             // KONTEN UTAMA 2 KOLOM (kiri ~63%: Sedang Berlangsung, kanan ~37%: Selanjutnya + Kosong)
@@ -775,12 +817,14 @@ class _BoardHeader extends StatelessWidget {
     required this.colors,
     required this.isWide,
     required this.scale,
+    required this.onLogout,
   });
 
   final DateTime now;
   final _BoardPaletteTokens colors;
   final bool isWide;
   final double scale;
+  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -901,6 +945,16 @@ class _BoardHeader extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          SizedBox(width: isWide ? 14 * scale : 6),
+          IconButton(
+            tooltip: 'Keluar dari Layar TV',
+            onPressed: onLogout,
+            icon: Icon(
+              Icons.logout_rounded,
+              size: isWide ? 22 * scale : 20,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+            ),
           ),
         ],
       ),
@@ -1254,49 +1308,71 @@ class _OngoingBoardCard extends StatelessWidget {
 
 /// Layar standby gelap di luar `settings.tvJamAktif` (Bagian G4).
 class _StandbyClockScreen extends StatelessWidget {
-  const _StandbyClockScreen({required this.now});
+  const _StandbyClockScreen({
+    required this.now,
+    required this.onLogout,
+  });
 
   final DateTime now;
+  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: const Color(0xFF091220),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'KANTOR REGIONAL II BKN SURABAYA',
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge?.copyWith(
-                  color: const Color(0xFF9EC5FA).withValues(alpha: 0.85),
-                  letterSpacing: 2,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'KANTOR REGIONAL II BKN SURABAYA',
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleLarge?.copyWith(
+                        color: const Color(0xFF9EC5FA).withValues(alpha: 0.85),
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      DateTimeUtils.formatClockSeconds(now),
+                      style: textTheme.displayLarge?.copyWith(
+                        fontSize: 92,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFF0F5FC),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '${DateTimeUtils.formatFullDateLong(now)} • WIB',
+                      style: textTheme.headlineSmall?.copyWith(
+                        color: const Color(0xFFA0B3C9),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
-              Text(
-                DateTimeUtils.formatClockSeconds(now),
-                style: textTheme.displayLarge?.copyWith(
-                  fontSize: 92,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFF0F5FC),
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: IconButton(
+                tooltip: 'Keluar dari Layar TV',
+                onPressed: onLogout,
+                icon: Icon(
+                  Icons.logout_rounded,
+                  color: const Color(0xFFA0B3C9).withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${DateTimeUtils.formatFullDateLong(now)} • WIB',
-                style: textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFFA0B3C9),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
